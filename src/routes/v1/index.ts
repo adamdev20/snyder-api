@@ -13,7 +13,7 @@ v1Router.get("/", (c) => {
     c,
     {
       name: "ADAM API",
-      version: "1.1.0",
+      version: "1.2.0",
       mode: "Public Open REST API (No API Key Required)",
       activeSources: {
         anime: {

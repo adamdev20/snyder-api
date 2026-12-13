@@ -48,9 +48,10 @@ export async function fetchWithRetry(url: string, options: HttpRequestOptions = 
         signal: controller.signal,
       });
 
-      clearTimeout(timer);
-
       if (!response.ok) {
+        // Lepaskan body error agar koneksi tidak tertahan.
+        try { await response.body?.cancel(); } catch { /* ignore */ }
+
         if (response.status === 404) {
           throw new ScraperError({
             code: "SOURCE_NOT_FOUND",
@@ -80,9 +81,9 @@ export async function fetchWithRetry(url: string, options: HttpRequestOptions = 
         });
       }
 
+      // Timeout tetap aktif sampai body selesai dibaca, bukan hanya sampai header diterima.
       return await response.text();
     } catch (error) {
-      clearTimeout(timer);
       lastError = error;
 
       if (
@@ -95,6 +96,8 @@ export async function fetchWithRetry(url: string, options: HttpRequestOptions = 
       if (attempt < retries) {
         await sleep(250 * (attempt + 1));
       }
+    } finally {
+      clearTimeout(timer);
     }
   }
 

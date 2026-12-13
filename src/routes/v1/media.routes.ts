@@ -73,6 +73,10 @@ export function createMediaRouter(category: MediaCategory) {
         });
       } catch (error) {
         lastError = error;
+        // Jangan menyamarkan gangguan upstream (403/429/5xx) sebagai slug tidak ditemukan.
+        // Percobaan tipe slug alternatif hanya relevan untuk 404 / media yang tidak cocok.
+        if (error instanceof ScraperError && error.statusCode >= 500) throw error;
+        if (error instanceof ScraperError && error.statusCode !== 404) throw error;
       }
     }
 

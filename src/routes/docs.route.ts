@@ -428,8 +428,7 @@ docsRouter.get("/", (c) => {
       {
         title: "Detail dan Link Nonton per Episode",
         path: "/episode/:slug",
-        desc: "Mendapatkan default stream URL, navigasi prev/next, daftar server per resolusi (360p, 480p, 720p), serta link download.",
-        example: "/episode/naruto-episode-1-sub-indo"
+        desc: "Mendapatkan default stream URL, navigasi prev/next, daftar server per resolusi, serta link download. Gunakan slug episode yang benar-benar dikembalikan oleh data episodes[] dari endpoint /detail/:slug; contoh slug statis sengaja tidak disediakan agar tidak menghasilkan 404 palsu.",
       },
       {
         title: "Ambil URL Stream Server",
@@ -489,7 +488,9 @@ docsRouter.get("/", (c) => {
       list.innerHTML = ENDPOINTS.map((ep, idx) => {
         const fullPath = meta.prefix + ep.path;
         const example = ep.examples ? ep.examples[currentCategory] : ep.example;
-        const fullExampleUrl = ORIGIN + meta.prefix + example;
+        const fullExampleUrl = example
+          ? ORIGIN + meta.prefix + example
+          : ORIGIN + meta.prefix + ep.path.replace(":slug", "");
         return \`
           <article class="card">
             <div class="card-header">
@@ -502,7 +503,7 @@ docsRouter.get("/", (c) => {
             <div class="endpoint-box"><span class="method">GET</span>\${fullPath}</div>
             <p class="card-desc">\${ep.desc}</p>
             \${ep.query ? \`<div class="card-meta">\${ep.query}</div>\` : ""}
-            <div class="card-meta">Contoh: \${meta.prefix}\${example}</div>
+            \${example ? \`<div class="card-meta">Contoh: \${meta.prefix}\${example}</div>\` : \`<div class="card-meta">Slug harus diambil dari response endpoint detail, bukan diketik dari contoh buatan.</div>\`}
 
             <div class="tester-panel" id="tester-\${idx}">
               <div class="tester-controls">
