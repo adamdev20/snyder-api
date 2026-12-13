@@ -7,6 +7,15 @@ import { assertPublicHttpUrl } from '../src/server/lib/urlSafety';
 import { AppError } from '../src/server/lib/errors';
 
 const BASE = 'https://v2.samehadaku.how';
+const ACTIONS = { nonce: 'nonceact', stream: 'streamact' };
+const NONCE_RESP = '{"data":"abc123XY"}';
+const R = (t: string, b = BASE) => resolveServerUrl(t, b, ACTIONS);
+/** Handler dua langkah: action nonce -> JSON nonce, action stream -> body yang diberikan. */
+const twoStep = (streamBody: string | (() => Response)) => (_u: string, init?: RequestInit) => {
+  const action = new URLSearchParams(String(init?.body)).get('action');
+  if (action === ACTIONS.nonce) return new Response(NONCE_RESP);
+  return typeof streamBody === 'function' ? streamBody() : new Response(streamBody);
+};
 const TOKEN = encodeServerRef({ post: '777', nume: '2', type: 'schtml', episode: 'skyb-episode-1-sub-indo' });
 const realFetch = globalThis.fetch;
 let calls: Array<{ url: string; init?: RequestInit }> = [];
@@ -24,70 +33,89 @@ afterEach(() => { globalThis.fetch = realFetch; });
 const rejectsWith = (p: Promise<unknown>, code: string) =>
   assert.rejects(p, (e: unknown) => e instanceof AppError && e.code === code);
 
-test('resolve sukses: POST player_ajax ke endpoint dari konfigurasi dan mengembalikan iframe src', async () => {
-  mockFetch(() => new Response('<iframe src="https://stream-host.net/embed/xyz" frameborder="0"></iframe>'));
-  const url = await resolveServerUrl(TOKEN, BASE);
-  assert.equal(url, 'https://stream-host.net/embed/xyz');
+test('resolve sukses: ambil nonce lalu POST action stream, kembalikan iframe src', async () => {
+  mockFetch(twoStep('<iframe src="https://stream-host.net/embed/xyz" frameborder="0"></iframe>'));
+  assert.equal(await R(TOKEN), 'https://stream-host.net/embed/xyz');
+  assert.equal(calls.length, 2);
+  for (const c of calls) {
+    assert.equal(c.url, `${BASE}/wp-admin/admin-ajax.php`);
+    assert.equal(c.init?.method, 'POST');
+    const h = c.init?.headers as Record<string, string>;
+    assert.equal(h['X-Requested-With'], 'XMLHttpRequest');
+    assert.equal(h['Referer'], `${BASE}/episode/skyb-episode-1-sub-indo/`);
+  }
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(String(calls[0].init?.body))), { action: 'nonceact' });
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(String(calls[1].init?.body))), { action: 'streamact', post: '777', nume: '2', type: 'schtml', nonce: 'abc123XY' });
+});
+
+test('nonce kosong di konfigurasi -> langkah nonce dilewati (1 request)', async () => {
+  mockFetch(() => new Response('<iframe src="https://stream-host.net/e/9"></iframe>'));
+  assert.equal(await resolveServerUrl(TOKEN, BASE, { nonce: '', stream: 'player_ajax' }), 'https://stream-host.net/e/9');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, `${BASE}/wp-admin/admin-ajax.php`);
-  assert.equal(calls[0].init?.method, 'POST');
-  const body = new URLSearchParams(String(calls[0].init?.body));
-  assert.deepEqual(Object.fromEntries(body), { action: 'player_ajax', post: '777', nume: '2', type: 'schtml' });
-  const headers = calls[0].init?.headers as Record<string, string>;
-  assert.equal(headers['X-Requested-With'], 'XMLHttpRequest');
-  assert.equal(headers['Referer'], `${BASE}/episode/skyb-episode-1-sub-indo/`);
+  assert.equal(new URLSearchParams(String(calls[0].init?.body)).has('nonce'), false);
+});
+
+test('nonce tidak valid -> SERVER_UNRESOLVED dan request stream tidak dikirim', async () => {
+  mockFetch(() => new Response('0'));
+  await rejectsWith(R(TOKEN), 'SERVER_UNRESOLVED');
+  assert.equal(calls.length, 1);
+});
+
+test('HTTP 403 body "-1" (nonce/action ditolak WordPress) -> UPSTREAM_REJECTED, bukan UPSTREAM_BLOCKED', async () => {
+  mockFetch(() => new Response('-1', { status: 403 }));
+  await rejectsWith(R(TOKEN), 'UPSTREAM_REJECTED');
 });
 
 test('domain upstream hanya dari konfigurasi (ganti BASE -> endpoint ikut berubah)', async () => {
-  mockFetch(() => new Response('<iframe src="https://stream-host.net/e/1"></iframe>'));
-  await resolveServerUrl(TOKEN, 'https://new-domain.test');
+  mockFetch(twoStep('<iframe src="https://stream-host.net/e/1"></iframe>'));
+  await R(TOKEN, 'https://new-domain.test');
   assert.equal(calls[0].url, 'https://new-domain.test/wp-admin/admin-ajax.php');
 });
 
 test('memilih iframe aman pertama; melewati yang tidak aman', async () => {
-  mockFetch(() => new Response('<iframe src="https://googleads.g.doubleclick.net/x"></iframe><iframe src="https://stream-host.net/e/2"></iframe>'));
-  assert.equal(await resolveServerUrl(TOKEN, BASE), 'https://stream-host.net/e/2');
+  mockFetch(twoStep('<iframe src="https://googleads.g.doubleclick.net/x"></iframe><iframe src="https://stream-host.net/e/2"></iframe>'));
+  assert.equal(await R(TOKEN), 'https://stream-host.net/e/2');
 });
 
 test('respons "0" dari admin-ajax -> SERVER_UNRESOLVED (bukan sukses)', async () => {
-  mockFetch(() => new Response('0'));
-  await rejectsWith(resolveServerUrl(TOKEN, BASE), 'SERVER_UNRESOLVED');
+  mockFetch(twoStep('0'));
+  await rejectsWith(R(TOKEN), 'SERVER_UNRESOLVED');
 });
 test('iframe ke localhost -> UNSAFE_URL', async () => {
-  mockFetch(() => new Response('<iframe src="http://127.0.0.1:80/admin"></iframe>'));
-  await rejectsWith(resolveServerUrl(TOKEN, BASE), 'UNSAFE_URL');
+  mockFetch(twoStep('<iframe src="http://127.0.0.1:80/admin"></iframe>'));
+  await rejectsWith(R(TOKEN), 'UNSAFE_URL');
 });
 test('iframe ke domain iklan saja -> UNSUPPORTED_SERVER', async () => {
-  mockFetch(() => new Response('<iframe src="https://bit.ly/abc"></iframe>'));
-  await rejectsWith(resolveServerUrl(TOKEN, BASE), 'UNSUPPORTED_SERVER');
+  mockFetch(twoStep('<iframe src="https://bit.ly/abc"></iframe>'));
+  await rejectsWith(R(TOKEN), 'UNSUPPORTED_SERVER');
 });
 test('serverId tidak valid -> INVALID_SERVER_ID dan TIDAK ada request keluar', async () => {
   mockFetch(() => new Response('x'));
-  await rejectsWith(resolveServerUrl('bogus', BASE), 'INVALID_SERVER_ID');
+  await rejectsWith(R('bogus'), 'INVALID_SERVER_ID');
   const legacy = Buffer.from(JSON.stringify({ url: 'http://169.254.169.254/' })).toString('base64url');
-  await rejectsWith(resolveServerUrl(legacy, BASE), 'INVALID_SERVER_ID');
+  await rejectsWith(R(legacy), 'INVALID_SERVER_ID');
   assert.equal(calls.length, 0);
 });
 
 test('HTTP 403 -> UPSTREAM_BLOCKED', async () => {
-  mockFetch(() => new Response('forbidden', { status: 403 }));
-  await rejectsWith(resolveServerUrl(TOKEN, BASE), 'UPSTREAM_BLOCKED');
+  mockFetch(twoStep(() => new Response('forbidden', { status: 403 })));
+  await rejectsWith(R(TOKEN), 'UPSTREAM_BLOCKED');
 });
 test('HTTP 500 -> UPSTREAM_ERROR', async () => {
-  mockFetch(() => new Response('boom', { status: 500 }));
-  await rejectsWith(resolveServerUrl(TOKEN, BASE), 'UPSTREAM_ERROR');
+  mockFetch(twoStep(() => new Response('boom', { status: 500 })));
+  await rejectsWith(R(TOKEN), 'UPSTREAM_ERROR');
 });
 test('network error -> UPSTREAM_UNREACHABLE', async () => {
   mockFetch(() => { throw new TypeError('fetch failed'); });
-  await rejectsWith(resolveServerUrl(TOKEN, BASE), 'UPSTREAM_UNREACHABLE');
+  await rejectsWith(R(TOKEN), 'UPSTREAM_UNREACHABLE');
 });
 test('timeout -> UPSTREAM_TIMEOUT', async () => {
   mockFetch(() => { const e = new Error('t'); e.name = 'TimeoutError'; throw e; });
-  await rejectsWith(resolveServerUrl(TOKEN, BASE), 'UPSTREAM_TIMEOUT');
+  await rejectsWith(R(TOKEN), 'UPSTREAM_TIMEOUT');
 });
 test('redirect pada POST -> UPSTREAM_REDIRECT (tidak diikuti)', async () => {
   mockFetch(() => new Response(null, { status: 301, headers: { Location: 'https://other.test/wp-admin/admin-ajax.php' } }));
-  await rejectsWith(resolveServerUrl(TOKEN, BASE), 'UPSTREAM_REDIRECT');
+  await rejectsWith(R(TOKEN), 'UPSTREAM_REDIRECT');
   assert.equal(calls.length, 1);
 });
 

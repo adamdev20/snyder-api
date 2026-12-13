@@ -2,6 +2,10 @@ export interface AppBindings {
   ASSETS?: Fetcher;
   SAMEHADAKU_BASE_URL?: string;
   ALLOWED_ORIGINS?: string;
+  /** ID action admin-ajax untuk mengambil nonce; kosongkan untuk melewati langkah nonce. */
+  NONCE_ACTION?: string;
+  /** ID action admin-ajax untuk mengambil embed player. */
+  STREAM_ACTION?: string;
 }
 
 export interface GenreItem {

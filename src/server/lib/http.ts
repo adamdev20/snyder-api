@@ -169,6 +169,11 @@ export async function postFormText(
     body: form.toString(),
     validateTarget: sameHostValidator(baseUrl),
   });
+  const text = await res.text();
+  // WordPress membalas "-1" (HTTP 403) saat nonce/action ditolak; ini bukan blokir bot.
+  if (!res.ok && text.trim() === '-1') {
+    throw new AppError('UPSTREAM_REJECTED', 'Upstream menolak request AJAX (nonce atau action tidak valid); periksa NONCE_ACTION dan STREAM_ACTION', 502);
+  }
   throwForStatus(res, url);
-  return res.text();
+  return text;
 }

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { getSamehadakuBaseUrl } from '../config/sources';
+import { getAjaxActions, getSamehadakuBaseUrl } from '../config/sources';
 import { AppError } from '../lib/errors';
 import { ok } from '../lib/response';
 import { SamehadakuService } from '../providers/samehadaku/service';
@@ -10,7 +10,7 @@ export const animeRoute = new Hono<{ Bindings: AppBindings }>();
 
 type Ctx = Context<{ Bindings: AppBindings }>;
 
-const svc = (c: Ctx) => new SamehadakuService(getSamehadakuBaseUrl(c.env));
+const svc = (c: Ctx) => new SamehadakuService(getSamehadakuBaseUrl(c.env), getAjaxActions(c.env));
 
 /** Halaman harus bilangan bulat 1..500; nilai lain jatuh ke 1 (perilaku lama dipertahankan). */
 function pageParam(c: Ctx): number {

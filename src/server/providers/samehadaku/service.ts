@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { SAMEHADAKU_PATHS } from '../../config/sources';
+import { SAMEHADAKU_PATHS, getAjaxActions, type AjaxActions } from '../../config/sources';
 import { AppError } from '../../lib/errors';
 import { buildUpstreamHeaders, fetchHtmlCached, safeFetch, throwForStatus } from '../../lib/http';
 import { cleanText, extractSlug } from '../../lib/slug';
@@ -20,7 +20,7 @@ function requireItems<T>(items: T[], what: string): T[] {
 }
 
 export class SamehadakuService {
-  constructor(private readonly baseUrl: string) {}
+  constructor(private readonly baseUrl: string, private readonly actions: AjaxActions = getAjaxActions()) {}
 
   private async page(path: string, ttl = 300): Promise<string> {
     return fetchHtmlCached(new URL(path.replace(/^\//, ''), `${this.baseUrl}/`).toString(), this.baseUrl, ttl);
@@ -146,7 +146,7 @@ export class SamehadakuService {
   }
 
   async resolveServerUrl(serverId: string): Promise<string> {
-    return resolveServerUrl(serverId, this.baseUrl);
+    return resolveServerUrl(serverId, this.baseUrl, this.actions);
   }
 
   /** Proxy gambar: hanya URL publik http/https, redirect divalidasi per hop, wajib image/*, ukuran dibatasi. */

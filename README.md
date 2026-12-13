@@ -43,7 +43,7 @@ Error (HTTP 4xx/5xx):
 ## Alur episode → server → player
 
 1. `GET /v1/anime/episode/:slug` membaca halaman episode (`/episode/{slug}/`, fallback `/{slug}/`) dan mengambil setiap elemen `[data-post][data-nume][data-type]` sebagai server. Setiap server mendapat `serverId` = Base64URL dari `{p: post, n: nume, t: type, e: slug}`. **Token tidak berisi URL.**
-2. `GET /v1/anime/server/:serverId` memvalidasi token, lalu `POST {BASE}/wp-admin/admin-ajax.php` dengan `action=player_ajax&post=…&nume=…&type=…` (endpoint dari konfigurasi, bukan dari token), mengambil `<iframe src>` dari respons, memvalidasi URL, dan mengembalikan:
+2. `GET /v1/anime/server/:serverId` memvalidasi token, lalu dua POST ke `{BASE}/wp-admin/admin-ajax.php` (endpoint dari konfigurasi, bukan dari token): (a) `action=<NONCE_ACTION>` untuk mengambil nonce, (b) `action=<STREAM_ACTION>&post=…&nume=…&type=…&nonce=…`. Lalu mengambil `<iframe src>` dari respons, memvalidasi URL, dan mengembalikan:
 
 ```json
 { "status": "success", "creator": "Adam Snyder", "message": "",
@@ -51,6 +51,16 @@ Error (HTTP 4xx/5xx):
 ```
 
 `embedUrl` / `streamUrl` hanya alias kompatibilitas dari `url`.
+
+### ID action AJAX (NONCE_ACTION / STREAM_ACTION)
+
+Samehadaku memakai action berupa hash yang bisa berubah. Default ada di `config/sources.ts` dan **belum diverifikasi**. Jika `/server/:id` mengembalikan `UPSTREAM_REJECTED` (HTTP 403, body `-1`), cari nilai yang benar: buka halaman episode → DevTools → Network → klik sebuah server → lihat dua request POST ke `admin-ajax.php` (pertama hanya `action`, kedua berisi `action, post, nume, type, nonce`). Isi di `wrangler.toml`:
+
+```toml
+[vars]
+NONCE_ACTION = "<action request pertama>"   # kosongkan ("") bila tidak ada langkah nonce
+STREAM_ACTION = "<action request kedua>"
+```
 
 ### Keamanan URL
 
