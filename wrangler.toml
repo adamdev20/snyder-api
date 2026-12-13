@@ -1,20 +1,4 @@
 name = "snyder-api"
-main = "src/server/index.ts"
+pages_build_output_dir = "./dist"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
-
-# Ganti domain upstream cukup dari satu variabel ini.
-[vars]
-SAMEHADAKU_BASE_URL = "https://v2.samehadaku.how"
-# ID action admin-ajax (lihat README). Hapus/kosongkan NONCE_ACTION hanya jika upstream tidak memakai nonce.
-# NONCE_ACTION = "..."
-# STREAM_ACTION = "..."
-
-[build]
-command = "npm run build"
-
-[assets]
-directory = "./dist"
-binding = "ASSETS"
-not_found_handling = "single-page-application"
-run_worker_first = true
