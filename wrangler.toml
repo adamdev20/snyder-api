@@ -1,9 +1,6 @@
-
 name = "snyder-api"
-main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
 [assets]
-directory = "./frontend/dist"
+directory = "./dist"
 not_found_handling = "single-page-application"
-run_worker_first = ["/v1/*", "/health"]
