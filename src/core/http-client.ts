@@ -127,24 +127,51 @@ export async function fetchFromProviderMirrors(
 ): Promise<{ html: string; activeBaseUrl: string }> {
   const candidates = [urls.primary, ...urls.backups];
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  let lastError: unknown;
+  const attempts: Array<{ baseUrl: string; code: string; status?: number }> = [];
+  let firstError: unknown;
+
+  const withAttempts = (error: unknown): unknown => {
+    if (!(error instanceof ScraperError)) return error;
+    const base = (error.details && typeof error.details === "object" ? error.details : {}) as Record<string, unknown>;
+    return new ScraperError({
+      code: error.code,
+      message: error.message,
+      statusCode: error.statusCode,
+      category: error.category,
+      provider: error.provider,
+      details: { ...base, attempts },
+    });
+  };
 
   for (const baseUrl of candidates) {
     try {
       const targetUrl = `${baseUrl}${normalizedPath}`;
       const html = await fetchWithRetry(targetUrl, {
         ...options,
-        headers: options.headers ? options.headers(baseUrl) : undefined,
+        headers: {
+          Referer: `${baseUrl}/`,
+          ...(options.headers ? options.headers(baseUrl) : {}),
+        },
       });
       return { html, activeBaseUrl: baseUrl };
     } catch (error) {
-      lastError = error;
-      // Jika murni 404 dari situs utama, tidak perlu mencoba mirror lain
+      if (firstError === undefined) firstError = error;
+      const status =
+        error instanceof ScraperError && error.details && typeof error.details === "object"
+          ? ((error.details as { status?: number }).status ?? undefined)
+          : undefined;
+      attempts.push({
+        baseUrl,
+        code: error instanceof ScraperError ? error.code : "UNKNOWN",
+        ...(status !== undefined ? { status } : {}),
+      });
+      // 404 murni dari situs utama -> mirror lain tidak perlu dicoba
       if (error instanceof ScraperError && error.statusCode === 404) {
-        throw error;
+        throw withAttempts(error);
       }
     }
   }
 
-  throw lastError;
+  // Laporkan error dari mirror UTAMA (bukan mirror terakhir) + daftar semua percobaan.
+  throw withAttempts(firstError);
 }

@@ -14,7 +14,7 @@ Backend REST API mandiri untuk **SnyderStream** (`stream.adamsnyder.my.id`), ber
 - **Slug donghua yang benar:** kartu beranda Anichin mengarah ke episode. Sekarang `slug` selalu slug seri, dengan `kind`, `episodeSlug`, dan `episodeNumber` tambahan. `/v1/:category/resolve/:slug` menentukan slug seri yang pasti.
 - **Tahan error:** cache `stale-if-error` (data lama dipakai sampai 24 jam bila sumber down, ditandai `meta.stale`), request identik digabung, dan header `Cache-Control` untuk browser dan CDN.
 - **`/v1/search?q=`:** cari anime dan donghua sekaligus.
-- Default `ANICHIN_BASE_URL` sekarang `https://anichin.moe` (cadangan `anichin.cafe`).
+- Default `ANICHIN_BASE_URL` sekarang `https://anichin.moe`. Error upstream kini melaporkan semua percobaan mirror di `error.details.attempts`.
 
 > Cache API Cloudflare **tidak aktif di `*.workers.dev`**. Pasang custom domain (mis. `api.adamsnyder.my.id`) supaya cache edge, proxy gambar, dan stale-if-error bekerja penuh.
 

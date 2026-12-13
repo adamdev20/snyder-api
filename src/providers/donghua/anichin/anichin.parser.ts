@@ -71,10 +71,26 @@ function parseBsCards($: cheerio.CheerioAPI, container: cheerio.Cheerio<any>): M
 export class AnichinParser {
   public parseHome(html: string): MediaHomeData {
     const $ = cheerio.load(html);
-    const sections = $(".bixbox");
-    const ongoing = parseBsCards($, sections.eq(0));
-    const completed = parseBsCards($, sections.eq(1));
-    return { ongoing, completed };
+
+    // Cari section berdasarkan judulnya ("Rilisan Terbaru"), bukan urutan .bixbox
+    let latest: cheerio.Cheerio<any> = $();
+    $(".bixbox").each((_, el) => {
+      const heading = cleanText($(el).find(".releases h1, .releases h2, .releases h3, h2, h3").first().text());
+      if (/rilisan\s*terbaru|latest\s*release/i.test(heading) && $(el).find("article.bs, .bs").length > 0) {
+        latest = $(el);
+        return false;
+      }
+      return undefined;
+    });
+    if (latest.length === 0) latest = $(".bixbox").eq(0);
+
+    const cards = parseBsCards($, latest);
+    // Kartu bertanda "Completed" dipisah dari yang masih tayang.
+    const isCompleted = (c: MediaCardItem) => /completed|tamat|end/i.test(c.status ?? "") || /\b(end|tamat)\b/i.test(c.currentEpisode ?? "");
+    const ongoing = cards.filter((c) => !isCompleted(c));
+    const completed = cards.filter(isCompleted);
+
+    return { ongoing: ongoing.length > 0 ? ongoing : cards, completed };
   }
 
   public parseList(html: string, page: number): { items: MediaCardItem[]; pagination: PaginationMeta } {

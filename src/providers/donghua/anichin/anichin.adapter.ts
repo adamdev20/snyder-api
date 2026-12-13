@@ -46,17 +46,55 @@ export class AnichinAdapter implements MediaProvider {
     return html;
   }
 
+  /** Coba beberapa path berurutan; lanjut ke path berikutnya hanya jika 404. */
+  private async fetchFirst(paths: string[]): Promise<string> {
+    let last: unknown;
+    for (const path of paths) {
+      try {
+        return await this.fetchPage(path);
+      } catch (error) {
+        last = error;
+        if (!(error instanceof ScraperError && error.statusCode === 404)) throw error;
+      }
+    }
+    throw last;
+  }
+
+  private listPaths(page: number, query: string): string[] {
+    return [`/anime/?page=${page}&${query}`, `/seri/?page=${page}&${query}`];
+  }
+
   public async getHome(): Promise<CacheResult<MediaHomeData>> {
     return this.cache.getOrSet("home", this.ttl.short, async () => {
       const html = await this.fetchPage("/");
-      return this.parser.parseHome(html);
+      const home = this.parser.parseHome(html);
+
+      // Daftar "completed" di beranda hanya beberapa item -> ambil dari halaman daftar.
+      try {
+        const completedHtml = await this.fetchFirst(this.listPaths(1, "status=completed&order=update"));
+        const completed = this.parser.parseList(completedHtml, 1).items;
+        if (completed.length > 0) home.completed = completed;
+      } catch {
+        /* abaikan: pakai hasil dari beranda */
+      }
+
+      if (home.ongoing.length === 0 && home.completed.length === 0) {
+        throw new ScraperError({
+          code: "PARSE_EMPTY_RESULT",
+          message: "Failed to parse home lists; upstream HTML structure may have changed",
+          statusCode: 502,
+          category: this.category,
+          provider: this.name,
+        });
+      }
+      return home;
     });
   }
 
   public async getOngoing(page = 1): Promise<CacheResult<PaginatedMediaResult>> {
     const safePage = Math.max(1, page);
     return this.cache.getOrSet(`ongoing:p${safePage}`, this.ttl.short, async () => {
-      const html = await this.fetchPage(`/seri/?page=${safePage}&status=ongoing&order=update`);
+      const html = await this.fetchFirst(this.listPaths(safePage, "status=ongoing&order=update"));
       return this.parser.parseList(html, safePage);
     });
   }
@@ -64,7 +102,7 @@ export class AnichinAdapter implements MediaProvider {
   public async getCompleted(page = 1): Promise<CacheResult<PaginatedMediaResult>> {
     const safePage = Math.max(1, page);
     return this.cache.getOrSet(`completed:p${safePage}`, this.ttl.long, async () => {
-      const html = await this.fetchPage(`/seri/?page=${safePage}&status=completed&order=update`);
+      const html = await this.fetchFirst(this.listPaths(safePage, "status=completed&order=update"));
       return this.parser.parseList(html, safePage);
     });
   }
@@ -78,7 +116,7 @@ export class AnichinAdapter implements MediaProvider {
 
   public async getGenres(): Promise<CacheResult<GenreItem[]>> {
     return this.cache.getOrSet("genres", this.ttl.long, async () => {
-      const html = await this.fetchPage("/seri/");
+      const html = await this.fetchFirst(["/anime/", "/seri/"]);
       return this.parser.parseGenres(html);
     });
   }
@@ -99,7 +137,7 @@ export class AnichinAdapter implements MediaProvider {
   public async getRank(page = 1): Promise<CacheResult<PaginatedMediaResult>> {
     const safePage = Math.max(1, page);
     return this.cache.getOrSet(`rank:p${safePage}`, this.ttl.long, async () => {
-      const html = await this.fetchPage(`/seri/?page=${safePage}&order=popular`);
+      const html = await this.fetchFirst(this.listPaths(safePage, "order=popular"));
       return this.parser.parseList(html, safePage);
     });
   }
@@ -124,9 +162,24 @@ export class AnichinAdapter implements MediaProvider {
   public async getDetail(slug: string): Promise<CacheResult<MediaDetailData>> {
     const cleanSlug = slug.trim();
     return this.cache.getOrSet(`detail:${cleanSlug}`, this.ttl.medium, async () => {
-      const html = await this.fetchPage(`/seri/${encodeURIComponent(cleanSlug)}/`);
-      const detail = this.parser.parseDetail(html, cleanSlug);
-      if (!detail.title) {
+      const enc = encodeURIComponent(cleanSlug);
+      let detail: MediaDetailData | null = null;
+      let lastError: unknown;
+      for (const path of [`/${enc}/`, `/anime/${enc}/`, `/seri/${enc}/`]) {
+        try {
+          const html = await this.fetchPage(path);
+          const parsed = this.parser.parseDetail(html, cleanSlug);
+          if (parsed.title && parsed.episodes.length + parsed.genres.length > 0) {
+            detail = parsed;
+            break;
+          }
+        } catch (error) {
+          lastError = error;
+          if (!(error instanceof ScraperError && error.statusCode === 404)) throw error;
+        }
+      }
+      if (!detail) {
+        if (lastError instanceof ScraperError && lastError.statusCode !== 404) throw lastError;
         throw new ScraperError({
           code: "MEDIA_NOT_FOUND",
           message: `Donghua detail not found for slug '${cleanSlug}'`,
@@ -190,7 +243,7 @@ export class AnichinAdapter implements MediaProvider {
 
   public async getUnlimited(): Promise<CacheResult<UnlimitedIndexGroup[]>> {
     return this.cache.getOrSet("unlimited", this.ttl.long, async () => {
-      const html = await this.fetchPage("/seri/list-mode/");
+      const html = await this.fetchFirst(["/anime/list-mode/", "/seri/list-mode/"]);
       return this.parser.parseUnlimited(html);
     });
   }
