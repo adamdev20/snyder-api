@@ -63,7 +63,7 @@ export const API_CATEGORIES: ApiCategory[] = providers.map((p) => ({
   {
     id:'tools', slug:'tools', label:'Tools & Utilitas', shortLabel:'Tools',
     description:'Informasi layanan dan pemeriksaan status API.',
-    iconName:'wrench' as const, apiPrefix:'', providers:[],
+    iconName:'terminal' as const, apiPrefix:'', providers:[],
     endpoints:[
       {...ep('tools-info','Info API','/v1','Informasi API dan provider.'), example:'/v1'},
       ep('tools-health','Health Check','/health','Status layanan API.')
