@@ -14,6 +14,21 @@ function parsePageParam(rawPage: string | undefined): number {
 export function createMediaRouter(category: MediaCategory) {
   const router = new Hono<{ Bindings: Bindings }>();
 
+  // Tangkap placeholder yang belum diganti (mis. /episode/:slug) dengan pesan yang jelas.
+  router.use("*", async (c, next) => {
+    const placeholder = c.req.path.split("/").find((seg) => /^(%3A|:)[a-z]/i.test(seg));
+    if (placeholder) {
+      throw new ScraperError({
+        code: "PLACEHOLDER_NOT_REPLACED",
+        message: `Path contains the placeholder '${decodeURIComponent(placeholder)}'. Replace it with a real value, e.g. /episode/naruto-episode-1-sub-indo`,
+        statusCode: 400,
+        category,
+        provider: "none",
+      });
+    }
+    await next();
+  });
+
   function resolveProvider(env: Bindings, requestedProvider?: string) {
     return getProvider(env, category, requestedProvider);
   }
