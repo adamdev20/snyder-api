@@ -1,49 +1,81 @@
-# SnyderAPI v1.3 — Samehadaku Provider
+# SnyderAPI v1.4 — Samehadaku Provider
 
-SnyderAPI adalah REST API berbasis **Hono + Cheerio** di Cloudflare Workers, terintegrasi dengan portal dokumentasi React dan kompatibel dengan frontend `stream.adamsnyder.my.id`.
+REST API berbasis **Hono + Cheerio** di Cloudflare Workers, dengan portal dokumentasi React. Provider anime aktif: **Samehadaku**.
 
-## Provider dan konfigurasi upstream
-
-Provider anime aktif: **Samehadaku**.
-
-Base URL dikendalikan dari satu variabel:
+## Konfigurasi upstream (satu tempat)
 
 ```toml
+# wrangler.toml
 [vars]
 SAMEHADAKU_BASE_URL = "https://v2.samehadaku.how"
 ```
 
-Jika domain upstream berpindah tetapi struktur halaman masih kompatibel, cukup ubah `SAMEHADAKU_BASE_URL` di `wrangler.toml` atau Cloudflare Workers → Settings → Variables and Secrets. Parser dan route tidak perlu diubah hanya untuk pergantian domain.
+Jika domain berpindah tetapi struktur halaman sama, cukup ubah variabel ini (atau di Cloudflare → Workers → Settings → Variables). Jika upstream mengalihkan ke domain lain, API mengembalikan `UPSTREAM_REDIRECT` dengan petunjuk untuk memperbarui variabel ini; redirect lintas domain tidak pernah diikuti otomatis.
 
-## Struktur modular
+Pola path upstream (halaman episode, endpoint AJAX) ada di `src/server/config/sources.ts` (`SAMEHADAKU_PATHS`).
 
-- `src/server/config/sources.ts` — konfigurasi domain upstream tunggal.
-- `src/server/providers/samehadaku/parser.ts` — parser HTML katalog, detail, episode, dan mirror.
-- `src/server/providers/samehadaku/service.ts` — request upstream dan service provider.
-- `src/server/routes/anime.route.ts` — kontrak endpoint publik Snyder API.
-- `src/server/routes/tools.route.ts` — metadata provider dan utilitas.
+## Struktur
 
-## Endpoint utama
+- `src/server/config/sources.ts` — base URL, pola path upstream, CORS origin.
+- `src/server/lib/` — `response.ts` (envelope), `errors.ts` (AppError), `http.ts` (fetch aman: timeout, redirect terkontrol), `urlSafety.ts` (validasi URL), `html.ts` (ekstraksi iframe), `log.ts`.
+- `src/server/providers/samehadaku/` — `parser.ts` (HTML → data), `serverToken.ts` (kode serverId), `resolver.ts` (serverId → URL player), `service.ts`.
+- `src/server/routes/` — kontrak endpoint publik.
+- `tests/` — pengujian (`npm test`).
 
-- `GET /health`
-- `GET /v1/anime/home`
-- `GET /v1/anime/ongoing?page=1`
-- `GET /v1/anime/completed?page=1`
-- `GET /v1/anime/search?q=keyword`
-- `GET /v1/anime/detail/:slug`
-- `GET /v1/anime/episode/:slug`
-- `GET /v1/anime/server/:serverId`
+## Format response
 
-Endpoint publik dipertahankan agar frontend tidak perlu mengganti pola URL. Samehadaku v2 menggunakan halaman anime `/anime/:slug/` dan halaman episode `/:episode-slug/`; service provider menangani perbedaan rute ini secara internal.
+```json
+{ "status": "success", "creator": "Adam Snyder", "message": "", "data": { }, "pagination": null }
+```
 
-## Build dan deploy
+Error (HTTP 4xx/5xx):
+
+```json
+{ "status": "error", "creator": "Adam Snyder", "message": "…", "data": null, "pagination": null,
+  "error": { "code": "SERVER_UNRESOLVED", "message": "…" } }
+```
+
+- `status` adalah string `"success"` / `"error"` (sebelumnya boolean `true`/`false`).
+- `pagination` adalah objek pada endpoint berpaginasi (`/ongoing`, `/completed`, `/rank`, `/genre/:slug`), selain itu `null`. Objek yang sama tetap ada di `data.pagination` untuk kompatibilitas.
+- `error.{code,message}` dipertahankan dari format lama.
+- Kode error: `MISSING_QUERY`, `MISSING_URL`, `INVALID_URL`, `INVALID_SLUG`, `INVALID_SERVER_ID`, `NOT_FOUND`, `UNSAFE_URL`, `UNSUPPORTED_SERVER`, `SERVER_UNRESOLVED`, `UPSTREAM_BLOCKED`, `UPSTREAM_ERROR`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNREACHABLE`, `UPSTREAM_REDIRECT`, `UPSTREAM_PARSE_ERROR`, `ENDPOINT_NOT_FOUND`, `INTERNAL_ERROR`.
+
+## Alur episode → server → player
+
+1. `GET /v1/anime/episode/:slug` membaca halaman episode (`/episode/{slug}/`, fallback `/{slug}/`) dan mengambil setiap elemen `[data-post][data-nume][data-type]` sebagai server. Setiap server mendapat `serverId` = Base64URL dari `{p: post, n: nume, t: type, e: slug}`. **Token tidak berisi URL.**
+2. `GET /v1/anime/server/:serverId` memvalidasi token, lalu `POST {BASE}/wp-admin/admin-ajax.php` dengan `action=player_ajax&post=…&nume=…&type=…` (endpoint dari konfigurasi, bukan dari token), mengambil `<iframe src>` dari respons, memvalidasi URL, dan mengembalikan:
+
+```json
+{ "status": "success", "creator": "Adam Snyder", "message": "",
+  "data": { "url": "<URL player nyata>", "embedUrl": "<sama>", "streamUrl": "<sama>" }, "pagination": null }
+```
+
+`embedUrl` / `streamUrl` hanya alias kompatibilitas dari `url`.
+
+### Keamanan URL
+
+URL hasil resolusi hanya diterima bila: skema http/https; tanpa kredensial; port 80/443; bukan localhost/`.local`/`.internal`/hostname satu-label/IP privat-loopback-link-local/IPv6 literal; bukan domain iklan/pemendek tautan/widget (daftar di `lib/urlSafety.ts`); bukan berkas statis/unduhan. URL embed **tidak pernah di-fetch** oleh API. Endpoint `/v1/img` juga memvalidasi setiap hop redirect, mewajibkan `Content-Type: image/*`, dan membatasi 10 MB.
+
+Jika server tidak dapat diselesaikan, API mengembalikan error eksplisit; tidak ada URL pengganti.
+
+## Pengembangan & deploy
 
 ```bash
 npm install
-npm run build
+npm test            # unit test (node:test via tsx)
+npm run build       # tsc -b && vite build
 npx wrangler deploy
+```
+
+Setelah deploy, verifikasi manual terhadap upstream nyata (lihat bagian "Catatan pengujian"):
+
+```bash
+curl https://<worker>/health
+curl https://<worker>/v1/anime/ongoing
+curl https://<worker>/v1/anime/episode/skyb-episode-1-sub-indo
+curl https://<worker>/v1/anime/server/<serverId dari respons episode>
 ```
 
 ## Catatan pengujian
 
-Parser dibuat berdasarkan struktur halaman Samehadaku v2 yang terlihat saat revisi. Struktur HTML upstream dapat berubah sewaktu-waktu. Uji endpoint `/home`, `/detail/:slug`, dan `/episode/:slug` setelah deploy; resolver `/server/:serverId` hanya bisa mengembalikan URL jika halaman episode memuat URL embed yang dapat dibaca dari atribut HTML.
+Parser katalog/detail bersifat heuristik (berbasis pola umum) dan belum divalidasi terhadap HTML Samehadaku asli di repositori ini; parser server/episode mengikuti format `data-post/data-nume/data-type` + `player_ajax` yang didokumentasikan scraper komunitas. Struktur upstream dapat berubah; bila itu terjadi API mengembalikan `UPSTREAM_PARSE_ERROR` / `SERVER_UNRESOLVED`, bukan data kosong atau URL palsu. Jika Workers diblokir proteksi bot upstream, API mengembalikan `UPSTREAM_BLOCKED`.

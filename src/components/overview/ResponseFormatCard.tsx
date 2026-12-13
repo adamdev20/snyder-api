@@ -1,19 +1,25 @@
 import { CopyButton } from '../ui/CopyButton';
 
 const SUCCESS_SAMPLE = `{
-  "status": true,
-  "message": "OK",
+  "status": "success",
+  "creator": "Adam Snyder",
+  "message": "",
   "data": {
-    "title": "Naruto",
-    "slug": "naruto-sub-indo"
-  }
+    "title": "Contoh judul",
+    "slug": "contoh-slug"
+  },
+  "pagination": null
 }`;
 
 const ERROR_SAMPLE = `{
-  "status": false,
+  "status": "error",
+  "creator": "Adam Snyder",
+  "message": "Server tidak menghasilkan URL player yang valid",
+  "data": null,
+  "pagination": null,
   "error": {
-    "code": "UPSTREAM_OR_SERVER_ERROR",
-    "message": "Resource tidak ditemukan"
+    "code": "UNSUPPORTED_SERVER",
+    "message": "Server tidak menghasilkan URL player yang valid"
   }
 }`;
 

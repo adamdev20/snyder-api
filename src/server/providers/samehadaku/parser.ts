@@ -3,7 +3,11 @@ import type {
   AnimeCard, AnimeDetail, DownloadGroup, EpisodeDetail, EpisodeNavItem,
   EpisodeSummary, GenreItem, MirrorGroup, MirrorLinkItem, PaginationInfo, StreamQuality,
 } from '../../types';
+import { AppError } from '../../lib/errors';
+import { extractIframeSources } from '../../lib/html';
 import { cleanText, extractSlug } from '../../lib/slug';
+import { safePlayerUrlOrNull } from '../../lib/urlSafety';
+import { encodeServerRef, isValidRef, type ServerRef } from './serverToken';
 
 const absolute = (value: string | undefined, baseUrl: string): string => {
   if (!value) return '';
@@ -58,9 +62,10 @@ export function parseAnimeCards(html: string, baseUrl: string): AnimeCard[] {
 export function parsePagination(html: string, currentPage: number): PaginationInfo {
   const $ = cheerio.load(html);
   let totalPages = currentPage;
-  $('a, span').each((_, el) => {
+  // Hanya hitung angka di dalam kontainer pagination; memindai seluruh halaman salah menghitung angka episode/tahun.
+  $('.pagination, .page-numbers, nav.navigation, .wp-pagenavi').find('a, span').each((_, el) => {
     const text = cleanText($(el).text());
-    if (/^\d+$/.test(text)) totalPages = Math.max(totalPages, Number(text));
+    if (/^\d{1,4}$/.test(text)) totalPages = Math.max(totalPages, Number(text));
   });
   const hasNextPage = $('a[rel="next"], .next.page-numbers, a.next, .pagination a').filter((_, el) => /next|›|»|berikut/i.test(cleanText($(el).text()) + ' ' + ($(el).attr('class') || ''))).length > 0 || currentPage < totalPages;
   return { currentPage, hasNextPage, hasPrevPage: currentPage > 1, nextPage: hasNextPage ? currentPage + 1 : null, prevPage: currentPage > 1 ? currentPage - 1 : null, totalPages };
@@ -83,7 +88,9 @@ export function parseSearchResults(html: string, baseUrl: string): AnimeCard[] {
 
 export function parseAnimeDetail(html: string, slug: string, baseUrl: string): AnimeDetail {
   const $ = cheerio.load(html);
-  const title = cleanText($('h1').first().text() || $('meta[property="og:title"]').attr('content') || slug).replace(/\s*[–-]\s*Samehadaku$/i, '');
+  const rawTitle = $('h1').first().text() || $('meta[property="og:title"]').attr('content') || '';
+  if (!cleanText(rawTitle)) throw new AppError('UPSTREAM_PARSE_ERROR', 'Halaman detail anime tidak memuat judul; struktur upstream mungkin berubah', 502);
+  const title = cleanText(rawTitle).replace(/\s*[–-]\s*Samehadaku$/i, '');
   const poster = absolute($('meta[property="og:image"]').attr('content') || $('img').filter((_, el) => /poster|cover|thumb/i.test($(el).attr('class') || '')).first().attr('src') || '', baseUrl);
   const synopsis = cleanText($('meta[name="description"]').attr('content') || $('[class*="synopsis"], [class*="sinopsis"], .entry-content').first().text());
   const genres: GenreItem[] = [];
@@ -120,43 +127,53 @@ export function parseAnimeDetail(html: string, slug: string, baseUrl: string): A
   };
 }
 
-function encodeServer(url: string): string {
-  const bytes = new TextEncoder().encode(JSON.stringify({ url }));
-  let binary = ''; bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+/**
+ * Entri server Samehadaku: elemen dengan data-post, data-nume, dan data-type
+ * (diselesaikan lewat AJAX player_ajax di resolver.ts). Entri tak lengkap/tak valid dilewati.
+ */
+export function parseServerEntries(html: string, episodeSlug: string): Array<{ label: string; ref: ServerRef }> {
+  const $ = cheerio.load(html);
+  const seen = new Set<string>();
+  const entries: Array<{ label: string; ref: ServerRef }> = [];
+  $('[data-post][data-nume][data-type]').each((_, el) => {
+    const node = $(el);
+    const ref: ServerRef = {
+      post: (node.attr('data-post') || '').trim(),
+      nume: (node.attr('data-nume') || '').trim(),
+      type: (node.attr('data-type') || '').trim(),
+      episode: episodeSlug,
+    };
+    const key = `${ref.post}:${ref.nume}:${ref.type}`;
+    if (!isValidRef(ref) || seen.has(key)) return;
+    seen.add(key);
+    entries.push({ label: cleanText(node.text()) || `Server ${ref.nume}`, ref });
+  });
+  return entries;
 }
 
 export function parseEpisodeDetail(html: string, slug: string, baseUrl: string): EpisodeDetail {
   const $ = cheerio.load(html);
   const title = cleanText($('h1').first().text() || $('meta[property="og:title"]').attr('content') || slug);
-  const iframe = $('iframe[src], iframe[data-src]').first();
-  const defaultStreamUrl = absolute(iframe.attr('src') || iframe.attr('data-src') || '', baseUrl);
+  // Iframe default (jika halaman memuatnya) hanya diterima bila lolos validasi keamanan.
+  let defaultStreamUrl = '';
+  for (const candidate of extractIframeSources(html)) {
+    const safe = safePlayerUrlOrNull(candidate, baseUrl);
+    if (safe) { defaultStreamUrl = safe; break; }
+  }
+
   const mirrors: MirrorGroup[] = [];
   const mirrorList: MirrorLinkItem[] = [];
   const qualities: StreamQuality[] = [];
   const groups = new Map<string, Array<{ provider: string; serverId: string }>>();
-  const seen = new Set<string>();
 
-  // Current Samehadaku pages expose server choices as buttons/anchors; redesigned pages may
-  // keep the selected embed in data-embed rather than requiring an admin-ajax nonce.
-  $('[data-embed], [data-src], [data-url], [data-iframe], a[href*="embed"], .player-option, .server-list a, .mirror a, a, button').each((_, el) => {
-    const node = $(el);
-    const label = cleanText(node.text() || node.attr('title') || node.attr('aria-label') || 'Server');
-    const isNamedServer = /vip|blogspot|mega|stream|server|mirror|gofile|pixeldrain|filedon|acefile/i.test(label);
-    const raw = node.attr('data-embed') || node.attr('data-src') || node.attr('data-url') || node.attr('data-iframe') || (isNamedServer ? (node.attr('href') || '') : '');
-    const url = absolute(raw, baseUrl);
-    if (!url || !/^https?:\/\//i.test(url) || seen.has(url) || new URL(url).origin === new URL(baseUrl).origin) return;
-    const host = new URL(url).hostname.toLowerCase();
-    if (/gofile|pixeldrain|filedon|acefile|mediafire|mega\.nz/.test(host)) return;
-    if (/\.zip|\.rar|\.mkv|\.mp4($|\?)/i.test(url)) return;
-    seen.add(url);
-    const qualityMatch = label.match(/(360p|480p|720p|1080p|4k|x265|hd)/i);
-    const quality = qualityMatch?.[1]?.toLowerCase() || 'default';
-    const serverId = encodeServer(url);
+  for (const entry of parseServerEntries(html, slug)) {
+    const quality = entry.label.match(/(360p|480p|720p|1080p|4k)/i)?.[1]?.toLowerCase() || 'default';
+    const serverId = encodeServerRef(entry.ref);
     const providers = groups.get(quality) || [];
-    providers.push({ provider: label, serverId }); groups.set(quality, providers);
-    mirrorList.push({ quality, provider: label, serverId });
-  });
+    providers.push({ provider: entry.label, serverId });
+    groups.set(quality, providers);
+    mirrorList.push({ quality, provider: entry.label, serverId });
+  }
 
   for (const [quality, providers] of groups) {
     mirrors.push({ quality, providers });
@@ -187,19 +204,6 @@ export function parseEpisodeDetail(html: string, slug: string, baseUrl: string):
   });
 
   return { title, slug, episodeId: slug, animeSlug, animeId: animeSlug, defaultStreamUrl, defaultStreamingUrl: defaultStreamUrl, streamUrl: defaultStreamUrl, prevEpisode, nextEpisode, mirrors, mirrorList, qualities, downloads };
-}
-
-export function decodeServerId(serverId: string): string {
-  try {
-    const normalized = serverId.replace(/-/g, '+').replace(/_/g, '/');
-    const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '='));
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { url?: string };
-    if (!parsed.url || !/^https?:\/\//i.test(parsed.url)) throw new Error('URL tidak tersedia');
-    return parsed.url;
-  } catch {
-    throw new Error('serverId tidak valid atau bukan token mirror Samehadaku');
-  }
 }
 
 export function parseBatchDetail(html: string, slug: string, baseUrl: string) {

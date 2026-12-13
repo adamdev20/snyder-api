@@ -1,8 +1,23 @@
 import * as cheerio from 'cheerio';
-import { buildUpstreamHeaders, fetchHtmlCached } from '../../lib/http';
+import { SAMEHADAKU_PATHS } from '../../config/sources';
+import { AppError } from '../../lib/errors';
+import { buildUpstreamHeaders, fetchHtmlCached, safeFetch, throwForStatus } from '../../lib/http';
 import { cleanText, extractSlug } from '../../lib/slug';
+import { assertPublicHttpUrl } from '../../lib/urlSafety';
 import type { AnimeCard, AnimeDetail, EpisodeDetail, GenreItem, PaginatedAnimeResult } from '../../types';
-import { decodeServerId, parseAnimeCards, parseAnimeDetail, parseBatchDetail, parseEpisodeDetail, parsePagination, parseSearchResults } from './parser';
+import { parseAnimeCards, parseAnimeDetail, parseBatchDetail, parseEpisodeDetail, parsePagination, parseSearchResults } from './parser';
+import { episodePath, resolveServerUrl } from './resolver';
+import { SLUG_RE } from './serverToken';
+
+const MAX_POSTER_BYTES = 10 * 1024 * 1024;
+
+/** Halaman katalog yang berhasil diunduh tetapi tanpa satu pun item berarti struktur upstream berubah, bukan "data kosong". */
+function requireItems<T>(items: T[], what: string): T[] {
+  if (!items.length) {
+    throw new AppError('UPSTREAM_PARSE_ERROR', `Tidak ada ${what} yang dapat dibaca dari upstream; struktur halaman mungkin berubah`, 502);
+  }
+  return items;
+}
 
 export class SamehadakuService {
   constructor(private readonly baseUrl: string) {}
@@ -13,32 +28,38 @@ export class SamehadakuService {
 
   async getHome(): Promise<{ ongoing: AnimeCard[]; completed: AnimeCard[] }> {
     const html = await this.page('/', 180);
-    const items = parseAnimeCards(html, this.baseUrl);
+    const items = requireItems(parseAnimeCards(html, this.baseUrl), 'anime di halaman utama');
     return { ongoing: items, completed: [] };
   }
 
   async getOngoing(page = 1): Promise<PaginatedAnimeResult> {
     const safePage = Math.max(1, page);
     const paths = safePage === 1 ? ['/anime-terbaru/', '/'] : [`/anime-terbaru/page/${safePage}/`, `/page/${safePage}/`];
-    let html = '';
+    let lastError: unknown = null;
     for (const path of paths) {
-      try { html = await this.page(path, 180); if (parseAnimeCards(html, this.baseUrl).length) break; } catch { /* try fallback path */ }
+      try {
+        const html = await this.page(path, 180);
+        const items = parseAnimeCards(html, this.baseUrl);
+        if (items.length) return { items, animeList: items, pagination: parsePagination(html, safePage) };
+      } catch (err) {
+        lastError = err; // coba path alternatif
+      }
     }
-    const items = parseAnimeCards(html, this.baseUrl);
-    return { items, animeList: items, pagination: parsePagination(html, safePage) };
+    if (lastError) throw lastError;
+    throw new AppError('UPSTREAM_PARSE_ERROR', 'Tidak ada anime ongoing yang dapat dibaca dari upstream; struktur halaman mungkin berubah', 502);
   }
 
   async getCompleted(page = 1): Promise<PaginatedAnimeResult> {
     const safePage = Math.max(1, page);
     const html = await this.page(safePage === 1 ? '/anime-tamat/' : `/anime-tamat/page/${safePage}/`, 300);
-    const items = parseAnimeCards(html, this.baseUrl);
+    const items = requireItems(parseAnimeCards(html, this.baseUrl), 'anime completed');
     return { items, animeList: items, pagination: parsePagination(html, safePage) };
   }
 
   async getRank(page = 1): Promise<PaginatedAnimeResult> {
     const safePage = Math.max(1, page);
     const html = await this.page(safePage === 1 ? '/top-anime/' : `/top-anime/page/${safePage}/`, 600);
-    const items = parseAnimeCards(html, this.baseUrl);
+    const items = requireItems(parseAnimeCards(html, this.baseUrl), 'anime rank');
     return { items, animeList: items, pagination: parsePagination(html, safePage) };
   }
 
@@ -56,7 +77,7 @@ export class SamehadakuService {
       });
       if (day && animeList.length) result.push({ day, animeList });
     });
-    return result;
+    return requireItems(result, 'jadwal rilis');
   }
 
   async getGenres(): Promise<GenreItem[]> {
@@ -65,13 +86,13 @@ export class SamehadakuService {
       const name = cleanText($(el).text()); const slug = extractSlug($(el).attr('href'), this.baseUrl);
       if (name && slug && !genres.some((g) => g.slug === slug)) genres.push({ name, title: name, slug, genreId: slug });
     });
-    return genres;
+    return requireItems(genres, 'genre');
   }
 
   async getByGenre(slug: string, page = 1): Promise<PaginatedAnimeResult> {
     const safePage = Math.max(1, page);
     const html = await this.page(`/genre/${encodeURIComponent(slug)}/${safePage > 1 ? `page/${safePage}/` : ''}`, 300);
-    const items = parseAnimeCards(html, this.baseUrl);
+    const items = requireItems(parseAnimeCards(html, this.baseUrl), 'anime untuk genre ini');
     return { items, animeList: items, pagination: parsePagination(html, safePage) };
   }
 
@@ -87,9 +108,18 @@ export class SamehadakuService {
   }
 
   async getEpisode(slug: string): Promise<EpisodeDetail> {
-    // Samehadaku v2 uses /{episode-slug}/, not /episode/{slug}/.
-    const html = await this.page(`/${encodeURIComponent(slug)}/`, 90);
-    return parseEpisodeDetail(html, slug, this.baseUrl);
+    if (!SLUG_RE.test(slug)) throw new AppError('INVALID_SLUG', 'Slug episode tidak valid', 400);
+    let notFound: AppError | null = null;
+    for (const template of SAMEHADAKU_PATHS.episodeCandidates) {
+      try {
+        const html = await this.page(episodePath(slug, template), 90);
+        return parseEpisodeDetail(html, slug, this.baseUrl);
+      } catch (err) {
+        if (err instanceof AppError && err.code === 'NOT_FOUND') { notFound = err; continue; }
+        throw err;
+      }
+    }
+    throw notFound ?? new AppError('NOT_FOUND', 'Episode tidak ditemukan di upstream', 404);
   }
 
   async getBatch(slug: string) {
@@ -116,17 +146,26 @@ export class SamehadakuService {
   }
 
   async resolveServerUrl(serverId: string): Promise<string> {
-    return decodeServerId(serverId);
+    return resolveServerUrl(serverId, this.baseUrl);
   }
 
+  /** Proxy gambar: hanya URL publik http/https, redirect divalidasi per hop, wajib image/*, ukuran dibatasi. */
   async fetchPoster(url: string): Promise<Response> {
-    const parsed = new URL(url);
-    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Protokol gambar tidak valid');
-    const response = await fetch(parsed.toString(), {
+    const response = await safeFetch(url, {
       headers: buildUpstreamHeaders(this.baseUrl, { Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8' }),
-      redirect: 'follow',
+      validateTarget: assertPublicHttpUrl,
     });
-    if (!response.ok) throw new Error(`Gagal mengambil gambar upstream (HTTP ${response.status})`);
+    throwForStatus(response, url);
+    const type = response.headers.get('Content-Type') || '';
+    if (!type.toLowerCase().startsWith('image/')) {
+      await response.body?.cancel();
+      throw new AppError('UNSAFE_URL', 'URL tidak mengarah ke gambar', 422);
+    }
+    const length = Number(response.headers.get('Content-Length') || '0');
+    if (length > MAX_POSTER_BYTES) {
+      await response.body?.cancel();
+      throw new AppError('UNSAFE_URL', 'Ukuran gambar melebihi batas 10 MB', 422);
+    }
     return response;
   }
 }

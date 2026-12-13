@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { getAllowedOrigins, getSamehadakuBaseUrl } from './config/sources';
+import { AppError } from './lib/errors';
+import { logError } from './lib/log';
 import { fail, ok } from './lib/response';
 import { animeRoute } from './routes/anime.route';
 import { toolsRoute } from './routes/tools.route';
@@ -46,12 +48,12 @@ app.notFound((c) => {
 });
 
 app.onError((err, c) => {
-  return fail(
-    c,
-    'UPSTREAM_OR_SERVER_ERROR',
-    err.message || 'Terjadi kesalahan internal pada server',
-    502
-  );
+  if (err instanceof AppError) {
+    return fail(c, err.code, err.message, err.status);
+  }
+  // Pesan error mentah tidak dikirim ke client agar detail internal tidak bocor.
+  logError('unhandled_error', { path: c.req.path, name: err.name });
+  return fail(c, 'INTERNAL_ERROR', 'Terjadi kesalahan internal pada server', 500);
 });
 
 export default app;

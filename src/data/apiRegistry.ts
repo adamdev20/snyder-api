@@ -219,7 +219,7 @@ export const API_CATEGORIES: ApiCategory[] = [
         method: 'GET',
         path: '/episode/:slug',
         description:
-          'Mengambil default iframe player, daftar server mirror (360p/480p/720p), serta link download.',
+          'Mengambil metadata episode, daftar server (serverId untuk /server/:serverId), iframe default bila tersedia, serta link download.',
         params: [
           {
             name: 'slug',
@@ -240,19 +240,19 @@ export const API_CATEGORIES: ApiCategory[] = [
         method: 'GET',
         path: '/server/:serverId',
         description:
-          'Mengubah token serverId hasil parsing mirror menjadi URL iframe player.',
+          'Menyelesaikan token serverId dari /episode/:slug menjadi URL iframe player asli melalui AJAX Samehadaku. Gagal dengan error eksplisit (INVALID_SERVER_ID, SERVER_UNRESOLVED, UNSUPPORTED_SERVER, UNSAFE_URL, UPSTREAM_*) bila server tidak dapat diselesaikan.',
         params: [
           {
             name: 'serverId',
             in: 'path',
             required: true,
             type: 'string',
-            description: 'Token Base64URL yang dikembalikan oleh endpoint /episode/:slug.',
-            example: 'eyJ1cmwiOiJodHRwczovL3BsYXllci5leGFtcGxlL2VtYmVkIn0',
+            description: 'Token Base64URL dari field mirrorList[].serverId pada respons /episode/:slug. Salin nilai nyata dari sana; tidak ada contoh statis.',
+            example: '',
           },
         ],
         examples: {
-          anime: '/v1/anime/server/eyJpZCI6MTg3MjI2LCJpIjowLCJxIjoiNzIwcCJ9',
+          anime: '/v1/anime/server/{serverId-dari-/episode}',
         },
       },
       {
