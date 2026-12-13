@@ -1,13 +1,13 @@
 import { Hono } from 'hono';
-import { getOtakudesuBaseUrl } from '../config/sources';
+import { getSamehadakuApiBaseUrl } from '../config/sources';
 import { fail, ok } from '../lib/response';
-import { OtakudesuService } from '../providers/otakudesu/service';
+import { SamehadakuService } from '../providers/samehadaku/service';
 import type { AppBindings } from '../types';
 
 export const animeRoute = new Hono<{ Bindings: AppBindings }>();
 
-function getService(env?: AppBindings): OtakudesuService {
-  return new OtakudesuService(getOtakudesuBaseUrl(env));
+function getService(env?: AppBindings): SamehadakuService {
+  return new SamehadakuService(getSamehadakuApiBaseUrl(env));
 }
 
 animeRoute.get('/resolve/:slug', async (c) => {

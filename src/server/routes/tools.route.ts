@@ -1,21 +1,21 @@
 import { Hono } from 'hono';
-import { getOtakudesuBaseUrl } from '../config/sources';
+import { getSamehadakuApiBaseUrl } from '../config/sources';
 import { buildUpstreamHeaders } from '../lib/http';
 import { fail, ok } from '../lib/response';
-import { OtakudesuService } from '../providers/otakudesu/service';
+import { SamehadakuService } from '../providers/samehadaku/service';
 import type { AppBindings } from '../types';
 
 export const toolsRoute = new Hono<{ Bindings: AppBindings }>();
 
 toolsRoute.get('/', (c) => {
-  const baseUrl = getOtakudesuBaseUrl(c.env);
+  const baseUrl = getSamehadakuApiBaseUrl(c.env);
   return ok(c, {
     name: 'SnyderAPI',
-    version: '1.2.0',
+    version: '2.0.0',
     groups: ['anime', 'tools'],
     providers: {
       anime: {
-        engine: 'otakudesu',
+        engine: 'samehadaku',
         upstream: baseUrl,
       },
     },
@@ -27,7 +27,7 @@ toolsRoute.get('/search', async (c) => {
   if (!q) {
     return fail(c, 'MISSING_QUERY', 'Parameter query ?q= wajib diisi', 400);
   }
-  const service = new OtakudesuService(getOtakudesuBaseUrl(c.env));
+  const service = new SamehadakuService(getSamehadakuApiBaseUrl(c.env));
   const anime = await service.search(q);
   return ok(c, { query: q, anime, results: anime });
 });
@@ -49,7 +49,7 @@ toolsRoute.get('/img', async (c) => {
     return fail(c, 'INVALID_PROTOCOL', 'Hanya mendukung protokol http/https', 400);
   }
 
-  const baseUrl = getOtakudesuBaseUrl(c.env);
+  const baseUrl = getSamehadakuApiBaseUrl(c.env);
   const upstreamRes = await fetch(parsed.toString(), {
     headers: buildUpstreamHeaders(baseUrl, {
       Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
@@ -82,7 +82,7 @@ toolsRoute.get('/poster', async (c) => {
     return fail(c, 'INVALID_TITLE', 'Parameter ?title= minimal 2 karakter', 400);
   }
 
-  const service = new OtakudesuService(getOtakudesuBaseUrl(c.env));
+  const service = new SamehadakuService(getSamehadakuApiBaseUrl(c.env));
   const matches = await service.search(title);
   const first = matches[0];
 

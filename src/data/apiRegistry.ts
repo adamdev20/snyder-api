@@ -10,17 +10,17 @@ export const API_CATEGORIES: ApiCategory[] = [
     label: 'Anime Stream API',
     shortLabel: 'Stream',
     description:
-      'REST API modular Otakudesu untuk katalog anime, jadwal rilis, detail seri, mirror episode, dan ekstraksi URL stream player.',
+      'REST API modular Samehadaku untuk katalog anime, jadwal rilis, detail seri, mirror episode, dan resolusi URL player.',
     iconName: 'clapperboard',
     apiPrefix: '/v1',
     providers: [
       {
         id: 'anime',
         label: 'Anime',
-        engine: 'Otakudesu',
+        engine: 'Samehadaku',
         pathPrefix: '/anime',
-        upstreamUrl: 'https://otakudesu.blog',
-        note: 'Domain upstream dikendalikan dari environment variable OTAKUDESU_BASE_URL di Cloudflare Workers.',
+        upstreamUrl: 'https://www.sankavollerei.web.id/anime/samehadaku',
+        note: 'Domain upstream dikendalikan dari environment variable SAMEHADAKU_API_BASE_URL di Cloudflare Workers.',
       },
     ],
     endpoints: [
@@ -51,7 +51,7 @@ export const API_CATEGORIES: ApiCategory[] = [
         method: 'GET',
         path: '/home',
         description:
-          'Mengambil daftar anime ongoing terbaru dan completed langsung dari halaman utama Otakudesu.',
+          'Mengambil daftar anime ongoing terbaru dan completed langsung dari halaman utama Samehadaku.',
         params: [],
         examples: {
           anime: '/v1/anime/home',
@@ -177,7 +177,7 @@ export const API_CATEGORIES: ApiCategory[] = [
         method: 'GET',
         path: '/search',
         aliases: ['/v1/anime/search/:keyword'],
-        description: 'Mencari judul anime di Otakudesu berdasarkan kata kunci.',
+        description: 'Mencari judul anime di Samehadaku berdasarkan kata kunci.',
         params: [
           {
             name: 'q',
@@ -304,7 +304,7 @@ export const API_CATEGORIES: ApiCategory[] = [
         title: 'Info API & Domain Upstream Aktif',
         method: 'GET',
         path: '/v1',
-        description: 'Menampilkan versi API serta domain upstream Otakudesu yang sedang aktif.',
+        description: 'Menampilkan versi API serta domain upstream Samehadaku yang sedang aktif.',
         params: [],
         example: '/v1',
       },
@@ -333,7 +333,7 @@ export const API_CATEGORIES: ApiCategory[] = [
         path: '/v1/img',
         responseType: 'image',
         description:
-          'Meneruskan gambar poster dengan Referer domain Otakudesu aktif agar tidak diblokir hotlink di browser.',
+          'Meneruskan gambar poster dengan Referer domain Samehadaku aktif agar tidak diblokir hotlink di browser.',
         params: [
           {
             name: 'url',
@@ -341,11 +341,11 @@ export const API_CATEGORIES: ApiCategory[] = [
             required: true,
             type: 'string',
             description: 'URL gambar absolut http(s).',
-            example: 'https://otakudesu.blog/wp-content/uploads/2020/05/Naruto-Sub-Indo.jpg',
+            example: 'https://www.sankavollerei.web.id/',
           },
         ],
         example:
-          '/v1/img?url=https%3A%2F%2Fotakudesu.blog%2Fwp-content%2Fuploads%2F2020%2F05%2FNaruto-Sub-Indo.jpg',
+          '/v1/img?url=https%3A%2F%2Fwww.sankavollerei.web.id%2F',
       },
       {
         id: 'tools-poster',

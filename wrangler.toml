@@ -3,9 +3,9 @@ main = "src/server/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Ganti domain utama Otakudesu cukup dari baris ini (atau via Cloudflare Dashboard -> Variables)
+# Ganti root API Samehadaku cukup dari satu variabel ini.
 [vars]
-OTAKUDESU_BASE_URL = "https://otakudesu.blog"
+SAMEHADAKU_API_BASE_URL = "https://www.sankavollerei.web.id/anime/samehadaku"
 
 [build]
 command = "npm run build"

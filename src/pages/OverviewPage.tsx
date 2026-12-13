@@ -39,7 +39,7 @@ export function OverviewPage() {
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F97316]/10 border border-[#F97316]/30 text-[#F97316] text-xs font-mono font-medium">
           <span>SnyderAPI {API_VERSION}</span>
           <span>•</span>
-          <span>Modular Otakudesu REST API</span>
+          <span>Modular Samehadaku REST API</span>
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#F4F4F5]">
@@ -47,7 +47,7 @@ export function OverviewPage() {
         </h1>
 
         <p className="text-sm sm:text-base text-[#A1A1AA] leading-relaxed max-w-2xl">
-          REST API modular untuk fetch katalog anime Otakudesu yang dirancang siap pakai dengan{' '}
+          REST API modular untuk fetch katalog anime Samehadaku yang dirancang siap pakai dengan{' '}
           <span className="text-[#F4F4F5] font-medium">stream.adamsnyder.my.id</span>. Domain
           sumber dapat diganti kapan saja melalui environment variable tanpa mengubah kode scraper.
         </p>
