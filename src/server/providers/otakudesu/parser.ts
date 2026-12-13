@@ -14,7 +14,7 @@ import { cleanText, extractSlug } from '../../lib/slug';
 
 export function parseAnimeCardsFromList(
   $: cheerio.CheerioAPI,
-  container: cheerio.Cheerio<cheerio.Element>,
+  container: ReturnType<cheerio.CheerioAPI>,
   baseUrl: string
 ): AnimeCard[] {
   const results: AnimeCard[] = [];
