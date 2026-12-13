@@ -54,7 +54,7 @@ const providers = [
   }
 ];
 
-export const API_CATEGORIES: ApiCategory[] = providers.map((p) => ({
+export const API_CATEGORIES: ApiCategory[] = providers.map((p): ApiCategory => ({
   id:p.id, slug:p.slug, label:p.label, shortLabel:p.label, description:p.description,
   iconName:'clapperboard' as const, apiPrefix:'/v1',
   providers:[{id:p.id,label:p.label,engine:p.label,pathPrefix:'',upstreamUrl:p.upstream,note:'Parser dan scraper diadaptasi dari Wajik Anime API untuk Cloudflare Pages Functions.'}],
