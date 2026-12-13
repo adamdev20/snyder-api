@@ -36,10 +36,10 @@ app.route('/v1/anime', animeRoute);
 app.route('/v1', toolsRoute);
 
 app.notFound((c) => {
-if (c.req.path.startsWith('/v1/') || c.req.path === '/health') {
-return fail(c, 'ENDPOINT_NOT_FOUND', Route ${c.req.path} tidak tersedia, 404);
-}
-return c.env.ASSETS.fetch(c.req.raw);
+  if (c.req.path.startsWith('/v1/') || c.req.path === '/health') {
+    return fail(c, 'ENDPOINT_NOT_FOUND', 'Route ' + c.req.path + ' tidak tersedia', 404);
+  }
+  return c.env.ASSETS.fetch(c.req.raw);
 });
 
 app.onError((err, c) => {
