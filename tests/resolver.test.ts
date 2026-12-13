@@ -42,7 +42,7 @@ test('resolve sukses: ambil nonce lalu POST action stream, kembalikan iframe src
     assert.equal(c.init?.method, 'POST');
     const h = c.init?.headers as Record<string, string>;
     assert.equal(h['X-Requested-With'], 'XMLHttpRequest');
-    assert.equal(h['Referer'], `${BASE}/episode/skyb-episode-1-sub-indo/`);
+    assert.equal(h['Referer'], `${BASE}/skyb-episode-1-sub-indo/`);
   }
   assert.deepEqual(Object.fromEntries(new URLSearchParams(String(calls[0].init?.body))), { action: 'nonceact' });
   assert.deepEqual(Object.fromEntries(new URLSearchParams(String(calls[1].init?.body))), { action: 'streamact', post: '777', nume: '2', type: 'schtml', nonce: 'abc123XY' });

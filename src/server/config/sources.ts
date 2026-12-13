@@ -6,10 +6,10 @@ export const DEFAULT_SAMEHADAKU_BASE_URL = 'https://v2.samehadaku.how';
 /**
  * Pola path upstream. Dipusatkan di sini agar perubahan struktur URL tidak menyebar ke kode.
  * `{slug}` diganti slug yang sudah divalidasi dan di-encode.
- * Halaman episode dicoba berurutan: contoh resmi memakai /episode/{slug}/, sebagian versi situs memakai /{slug}/.
+ * Halaman episode dicoba berurutan; terverifikasi dari browser: v2.samehadaku.how memakai /{slug}/ (fallback /episode/{slug}/).
  */
 export const SAMEHADAKU_PATHS = {
-  episodeCandidates: ['/episode/{slug}/', '/{slug}/'],
+  episodeCandidates: ['/{slug}/', '/episode/{slug}/'],
   ajax: '/wp-admin/admin-ajax.php',
 } as const;
 
