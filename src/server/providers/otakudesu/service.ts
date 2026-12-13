@@ -244,41 +244,104 @@ export class OtakudesuService {
   }
 
   async resolveServerUrl(serverId: string): Promise<string> {
-    const decodedStr = atob(serverId);
+    // data-content dari upstream biasanya Base64, tetapi beberapa mirror memakai
+    // varian URL-safe Base64 ( karakter '-' dan '_').
+    const normalizedId = serverId.replace(/-/g, '+').replace(/_/g, '/');
+    let decodedStr: string;
+    try {
+      decodedStr = atob(normalizedId.padEnd(Math.ceil(normalizedId.length / 4) * 4, '='));
+    } catch {
+      throw new Error('serverId tidak valid: payload Base64 gagal dibaca');
+    }
 
     if (decodedStr.startsWith('http://') || decodedStr.startsWith('https://')) {
       return decodedStr;
     }
 
-    const payload = JSON.parse(decodedStr) as { id: number; i: number; q: string };
+    let payload: { id: number | string; i: number | string; q: string };
+    try {
+      payload = JSON.parse(decodedStr) as typeof payload;
+    } catch {
+      throw new Error('serverId tidak valid: payload JSON tidak dapat dibaca');
+    }
+
+    if (payload.id === undefined || payload.i === undefined || typeof payload.q !== 'string') {
+      throw new Error('serverId tidak valid: field id, i, atau q tidak lengkap');
+    }
+
     const ajaxUrl = this.baseUrl + '/wp-admin/admin-ajax.php';
+    const origin = new URL(this.baseUrl).origin;
+    const ajaxHeaders = (cookie?: string): HeadersInit => ({
+      ...buildUpstreamHeaders(this.baseUrl, {
+        Accept: 'application/json, text/javascript, */*; q=0.01',
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'X-Requested-With': 'XMLHttpRequest',
+        Origin: origin,
+        Referer: this.baseUrl + '/',
+        'Cache-Control': 'no-cache',
+        Pragma: 'no-cache',
+      }),
+      ...(cookie ? { Cookie: cookie } : {}),
+    });
+
+    // Establish an ordinary visitor session first. Some WordPress setups bind
+    // their AJAX response to cookies set while serving the front page.
+    let cookie = '';
+    try {
+      const landingRes = await fetch(this.baseUrl + '/', {
+        headers: buildUpstreamHeaders(this.baseUrl, { Accept: 'text/html,application/xhtml+xml' }),
+        redirect: 'follow',
+      });
+      const setCookie = landingRes.headers.get('set-cookie');
+      if (setCookie) {
+        cookie = setCookie.split(/, (?=[^;]+=[^;]+)/).map((part) => part.split(';', 1)[0]).join('; ');
+      }
+      // Drain the body so the connection can be reused by the runtime.
+      await landingRes.body?.cancel();
+    } catch {
+      // Continue: the AJAX endpoint may still work without a session cookie.
+    }
 
     const nonceRes = await fetch(ajaxUrl, {
       method: 'POST',
-      headers: buildUpstreamHeaders(this.baseUrl, {
-        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-        'X-Requested-With': 'XMLHttpRequest',
-      }),
+      headers: ajaxHeaders(cookie),
       body: new URLSearchParams({
         action: 'aa1208d27f29ca340c92c6a20991e010',
       }),
+      redirect: 'follow',
     });
-
+    const nonceText = await nonceRes.text();
     if (!nonceRes.ok) {
-      throw new Error('Gagal mengambil nonce player (HTTP ' + nonceRes.status + ')');
+      const detail = nonceText.trim().slice(0, 180).replace(/\s+/g, ' ');
+      throw new Error(
+        'Upstream menolak permintaan nonce (HTTP ' + nonceRes.status + ')' +
+        (detail ? ': ' + detail : '') +
+        '. Kemungkinan action AJAX Otakudesu sudah berubah atau diblokir.'
+      );
     }
 
-    const nonceJson = (await nonceRes.json()) as { data?: string };
+    let nonceJson: { data?: string };
+    try {
+      nonceJson = JSON.parse(nonceText) as { data?: string };
+    } catch {
+      throw new Error('Respons nonce upstream bukan JSON: ' + nonceText.trim().slice(0, 120));
+    }
     if (!nonceJson.data) {
-      throw new Error('Nonce player kosong dari upstream');
+      throw new Error('Nonce player kosong dari upstream: ' + nonceText.trim().slice(0, 120));
+    }
+
+    // Carry forward any session cookie created by the nonce request.
+    const nonceCookie = nonceRes.headers.get('set-cookie');
+    if (nonceCookie) {
+      const nextCookies = nonceCookie
+        .split(/, (?=[^;]+=[^;]+)/)
+        .map((part) => part.split(';', 1)[0]);
+      cookie = [cookie, ...nextCookies].filter(Boolean).join('; ');
     }
 
     const embedRes = await fetch(ajaxUrl, {
       method: 'POST',
-      headers: buildUpstreamHeaders(this.baseUrl, {
-        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-        'X-Requested-With': 'XMLHttpRequest',
-      }),
+      headers: ajaxHeaders(cookie),
       body: new URLSearchParams({
         id: String(payload.id),
         i: String(payload.i),
@@ -286,25 +349,44 @@ export class OtakudesuService {
         nonce: nonceJson.data,
         action: '2a3505c93b0035d3f455df82bf976b84',
       }),
+      redirect: 'follow',
     });
-
+    const embedText = await embedRes.text();
     if (!embedRes.ok) {
-      throw new Error('Gagal mengambil embed mirror (HTTP ' + embedRes.status + ')');
+      const detail = embedText.trim().slice(0, 180).replace(/\s+/g, ' ');
+      throw new Error(
+        'Gagal mengambil embed mirror (HTTP ' + embedRes.status + ')' +
+        (detail ? ': ' + detail : '')
+      );
     }
 
-    const embedJson = (await embedRes.json()) as { data?: string };
+    let embedJson: { data?: string };
+    try {
+      embedJson = JSON.parse(embedText) as { data?: string };
+    } catch {
+      throw new Error('Respons embed upstream bukan JSON: ' + embedText.trim().slice(0, 120));
+    }
     if (!embedJson.data) {
-      throw new Error('Mirror stream tidak tersedia');
+      throw new Error('Mirror stream tidak tersedia: ' + embedText.trim().slice(0, 120));
     }
 
-    const decodedHtml = atob(embedJson.data);
+    let decodedHtml: string;
+    try {
+      decodedHtml = atob(embedJson.data);
+    } catch {
+      throw new Error('Payload embed mirror bukan Base64 yang valid');
+    }
     const $ = cheerio.load(decodedHtml);
-    const iframeSrc = $('iframe').attr('src') || '';
+    const iframeSrc = $('iframe').first().attr('src') || '';
 
     if (!iframeSrc) {
       throw new Error('URL iframe player tidak ditemukan pada respons mirror');
     }
 
-    return iframeSrc;
+    try {
+      return new URL(iframeSrc, this.baseUrl).toString();
+    } catch {
+      throw new Error('URL iframe player dari upstream tidak valid');
+    }
   }
 }
