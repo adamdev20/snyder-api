@@ -5,7 +5,7 @@ compatibility_flags = ["nodejs_compat"]
 
 # Ganti domain utama Otakudesu cukup dari baris ini (atau via Cloudflare Dashboard -> Variables)
 [vars]
-OTAKUDESU_BASE_URL = "https://otakudesu.blog"
+OTAKUDESU_BASE_URL = "https://otakudesu.show"
 
 [build]
 command = "npm run build"
