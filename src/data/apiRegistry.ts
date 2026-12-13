@@ -3,34 +3,380 @@ import type { ApiCategory, ApiEndpoint, ApiProvider } from '../types/api';
 export const API_ORIGIN = 'https://api.adamsnyder.my.id';
 export const API_VERSION = 'v1';
 
-/**
- * Daftar kategori & endpoint masih kosong (mulai dari 0).
- * Tambahkan kategori baru ke dalam array `API_CATEGORIES` di bawah ini:
- *
- * Contoh struktur:
- * {
- *   id: 'tools',
- *   slug: 'tools',
- *   label: 'Tools API',
- *   shortLabel: 'Tools',
- *   description: 'Kumpulan endpoint utilitas publik.',
- *   iconName: 'wrench',
- *   apiPrefix: '/v1',
- *   providers: [],
- *   endpoints: [
- *     {
- *       id: 'ping',
- *       title: 'Ping Server',
- *       method: 'GET',
- *       path: '/ping',
- *       description: 'Mengecek status server API.',
- *       params: [],
- *       example: '/v1/ping',
- *     },
- *   ],
- * }
- */
-export const API_CATEGORIES: ApiCategory[] = [];
+export const API_CATEGORIES: ApiCategory[] = [
+  {
+    id: 'stream',
+    slug: 'stream',
+    label: 'Anime Stream API',
+    shortLabel: 'Stream',
+    description:
+      'REST API modular Otakudesu untuk katalog anime, jadwal rilis, detail seri, mirror episode, dan ekstraksi URL stream player.',
+    iconName: 'clapperboard',
+    apiPrefix: '/v1',
+    providers: [
+      {
+        id: 'anime',
+        label: 'Anime',
+        engine: 'Otakudesu',
+        pathPrefix: '/anime',
+        upstreamUrl: 'https://otakudesu.blog',
+        note: 'Domain upstream dikendalikan dari environment variable OTAKUDESU_BASE_URL di Cloudflare Workers.',
+      },
+    ],
+    endpoints: [
+      {
+        id: 'anime-resolve',
+        title: 'Resolve Slug (Seri / Episode)',
+        method: 'GET',
+        path: '/resolve/:slug',
+        description:
+          'Memastikan slug seri utama dari slug episode atau slug seri sebelum memanggil /detail/:slug.',
+        params: [
+          {
+            name: 'slug',
+            in: 'path',
+            required: true,
+            type: 'string',
+            description: 'Slug seri atau slug episode.',
+            example: 'naruto-sub-indo',
+          },
+        ],
+        examples: {
+          anime: '/v1/anime/resolve/naruto-sub-indo',
+        },
+      },
+      {
+        id: 'anime-home',
+        title: 'Halaman Home (Ongoing & Completed)',
+        method: 'GET',
+        path: '/home',
+        description:
+          'Mengambil daftar anime ongoing terbaru dan completed langsung dari halaman utama Otakudesu.',
+        params: [],
+        examples: {
+          anime: '/v1/anime/home',
+        },
+      },
+      {
+        id: 'anime-schedule',
+        title: 'Jadwal Rilis Mingguan',
+        method: 'GET',
+        path: '/schedule',
+        description: 'Menampilkan jadwal rilis anime dikelompokkan berdasarkan hari tayang.',
+        params: [],
+        examples: {
+          anime: '/v1/anime/schedule',
+        },
+      },
+      {
+        id: 'anime-ongoing',
+        title: 'Daftar Ongoing',
+        method: 'GET',
+        path: '/ongoing',
+        description: 'Daftar anime yang sedang tayang lengkap dengan metadata pagination.',
+        params: [
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            type: 'number',
+            defaultValue: '1',
+            description: 'Nomor halaman (default: 1).',
+            example: '1',
+          },
+        ],
+        examples: {
+          anime: '/v1/anime/ongoing?page=1',
+        },
+      },
+      {
+        id: 'anime-completed',
+        title: 'Daftar Completed (Tamat)',
+        method: 'GET',
+        path: '/completed',
+        description: 'Daftar anime yang sudah tamat lengkap dengan metadata pagination.',
+        params: [
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            type: 'number',
+            defaultValue: '1',
+            description: 'Nomor halaman (default: 1).',
+            example: '1',
+          },
+        ],
+        examples: {
+          anime: '/v1/anime/completed?page=1',
+        },
+      },
+      {
+        id: 'anime-rank',
+        title: 'Rank / Top Rating',
+        method: 'GET',
+        path: '/rank',
+        description: 'Daftar anime dengan peringkat rating tertinggi.',
+        params: [
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            type: 'number',
+            defaultValue: '1',
+            description: 'Nomor halaman (default: 1).',
+            example: '1',
+          },
+        ],
+        examples: {
+          anime: '/v1/anime/rank?page=1',
+        },
+      },
+      {
+        id: 'anime-genre',
+        title: 'Daftar Semua Genre',
+        method: 'GET',
+        path: '/genre',
+        description: 'Mengambil daftar seluruh genre beserta slug masing-masing.',
+        params: [],
+        examples: {
+          anime: '/v1/anime/genre',
+        },
+      },
+      {
+        id: 'anime-genre-slug',
+        title: 'Daftar Berdasarkan Genre',
+        method: 'GET',
+        path: '/genre/:slug',
+        description: 'Mengambil daftar anime berdasarkan slug genre tertentu.',
+        params: [
+          {
+            name: 'slug',
+            in: 'path',
+            required: true,
+            type: 'string',
+            description: 'Slug genre (contoh: action, fantasy, romance).',
+            example: 'action',
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            type: 'number',
+            defaultValue: '1',
+            description: 'Nomor halaman hasil genre.',
+            example: '1',
+          },
+        ],
+        examples: {
+          anime: '/v1/anime/genre/action?page=1',
+        },
+      },
+      {
+        id: 'anime-search',
+        title: 'Pencarian Anime',
+        method: 'GET',
+        path: '/search',
+        aliases: ['/v1/anime/search/:keyword'],
+        description: 'Mencari judul anime di Otakudesu berdasarkan kata kunci.',
+        params: [
+          {
+            name: 'q',
+            in: 'query',
+            required: true,
+            type: 'string',
+            description: 'Kata kunci judul anime.',
+            example: 'naruto',
+          },
+        ],
+        examples: {
+          anime: '/v1/anime/search?q=naruto',
+        },
+      },
+      {
+        id: 'anime-detail',
+        title: 'Detail Lengkap Seri',
+        method: 'GET',
+        path: '/detail/:slug',
+        description:
+          'Mengambil metadata lengkap seri (sinopsis, skor, studio, genre, poster, dan daftar episode).',
+        params: [
+          {
+            name: 'slug',
+            in: 'path',
+            required: true,
+            type: 'string',
+            description: 'Slug seri utama anime.',
+            example: 'naruto-sub-indo',
+          },
+        ],
+        examples: {
+          anime: '/v1/anime/detail/naruto-sub-indo',
+        },
+      },
+      {
+        id: 'anime-episode',
+        title: 'Detail Episode & Mirror Server',
+        method: 'GET',
+        path: '/episode/:slug',
+        description:
+          'Mengambil default iframe player, daftar server mirror (360p/480p/720p), serta link download.',
+        params: [
+          {
+            name: 'slug',
+            in: 'path',
+            required: true,
+            type: 'string',
+            description: 'Slug episode spesifik.',
+            example: 'naruto-episode-1-sub-indo',
+          },
+        ],
+        examples: {
+          anime: '/v1/anime/episode/naruto-episode-1-sub-indo',
+        },
+      },
+      {
+        id: 'anime-server',
+        title: 'Ambil URL Stream Server',
+        method: 'GET',
+        path: '/server/:serverId',
+        description:
+          'Menukarkan token serverId dari endpoint /episode/:slug menjadi URL iframe video aktif.',
+        params: [
+          {
+            name: 'serverId',
+            in: 'path',
+            required: true,
+            type: 'string',
+            description: 'Token serverId dari daftar mirror episode.',
+            example: 'eyJpZCI6MTg3MjI2LCJpIjowLCJxIjoiNzIwcCJ9',
+          },
+        ],
+        examples: {
+          anime: '/v1/anime/server/eyJpZCI6MTg3MjI2LCJpIjowLCJxIjoiNzIwcCJ9',
+        },
+      },
+      {
+        id: 'anime-batch',
+        title: 'Download Batch',
+        method: 'GET',
+        path: '/batch/:slug',
+        description: 'Mengambil tautan unduhan paket lengkap (batch) untuk seri tamat.',
+        params: [
+          {
+            name: 'slug',
+            in: 'path',
+            required: true,
+            type: 'string',
+            description: 'Slug batch anime.',
+            example: 'naruto-batch-sub-indo',
+          },
+        ],
+        examples: {
+          anime: '/v1/anime/batch/naruto-batch-sub-indo',
+        },
+      },
+      {
+        id: 'anime-unlimited',
+        title: 'Daftar A–Z Unlimited',
+        method: 'GET',
+        path: '/unlimited',
+        description: 'Indeks seluruh judul anime yang tersedia dikelompokkan berdasarkan abjad.',
+        params: [],
+        examples: {
+          anime: '/v1/anime/unlimited',
+        },
+      },
+    ],
+  },
+  {
+    id: 'tools',
+    slug: 'tools',
+    label: 'Tools & Utilitas',
+    shortLabel: 'Tools',
+    description:
+      'Endpoint utilitas pendukung stream.adamsnyder.my.id: info API, pencarian global, proxy gambar anti-hotlink, poster fallback, dan health check.',
+    iconName: 'wrench',
+    apiPrefix: '',
+    providers: [],
+    endpoints: [
+      {
+        id: 'tools-info',
+        title: 'Info API & Domain Upstream Aktif',
+        method: 'GET',
+        path: '/v1',
+        description: 'Menampilkan versi API serta domain upstream Otakudesu yang sedang aktif.',
+        params: [],
+        example: '/v1',
+      },
+      {
+        id: 'tools-search',
+        title: 'Global Search',
+        method: 'GET',
+        path: '/v1/search',
+        description: 'Pencarian judul anime lintas modul.',
+        params: [
+          {
+            name: 'q',
+            in: 'query',
+            required: true,
+            type: 'string',
+            description: 'Kata kunci pencarian.',
+            example: 'naruto',
+          },
+        ],
+        example: '/v1/search?q=naruto',
+      },
+      {
+        id: 'tools-img',
+        title: 'Proxy Gambar (Anti-Hotlink)',
+        method: 'GET',
+        path: '/v1/img',
+        responseType: 'image',
+        description:
+          'Meneruskan gambar poster dengan Referer domain Otakudesu aktif agar tidak diblokir hotlink di browser.',
+        params: [
+          {
+            name: 'url',
+            in: 'query',
+            required: true,
+            type: 'string',
+            description: 'URL gambar absolut http(s).',
+            example: 'https://otakudesu.blog/wp-content/uploads/2020/05/Naruto-Sub-Indo.jpg',
+          },
+        ],
+        example:
+          '/v1/img?url=https%3A%2F%2Fotakudesu.blog%2Fwp-content%2Fuploads%2F2020%2F05%2FNaruto-Sub-Indo.jpg',
+      },
+      {
+        id: 'tools-poster',
+        title: 'Poster Pengganti (Fallback Resolver)',
+        method: 'GET',
+        path: '/v1/poster',
+        description: 'Mencari poster alternatif berdasarkan judul seri.',
+        params: [
+          {
+            name: 'title',
+            in: 'query',
+            required: true,
+            type: 'string',
+            description: 'Judul seri minimal 2 karakter.',
+            example: 'Naruto',
+          },
+        ],
+        example: '/v1/poster?title=Naruto',
+      },
+      {
+        id: 'tools-health',
+        title: 'Health Check Server',
+        method: 'GET',
+        path: '/health',
+        description: 'Mengecek status operasional Worker dan domain upstream aktif.',
+        params: [],
+        example: '/health',
+      },
+    ],
+  },
+];
 
 export function getCategoryBySlug(slug?: string): ApiCategory | undefined {
   if (!slug) return undefined;

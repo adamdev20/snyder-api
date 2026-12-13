@@ -12,7 +12,9 @@ export function ProviderStatusBar({ provider }: ProviderStatusBarProps) {
         <div className="flex items-center gap-2 text-xs sm:text-sm">
           <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
           <span className="text-[#A1A1AA]">Provider Aktif:</span>
-          <span className="font-mono font-semibold text-[#F4F4F5]">{provider.id}</span>
+          <span className="font-mono font-semibold text-[#F4F4F5]">
+            {provider.label} ({provider.engine})
+          </span>
         </div>
 
         <a

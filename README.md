@@ -1,21 +1,21 @@
-# SnyderAPI v1 — Portal Dokumentasi REST API
+# SnyderAPI v1 — Modular Otakudesu REST API (`api.adamsnyder.my.id`)
 
-Portal dokumentasi REST API bersih (mulai dari 0) berbasis React + TypeScript + Tailwind CSS v4, siap langsung deploy ke **Cloudflare Workers / Pages**.
+REST API Otakudesu berbasis **Hono + Cheerio** di Cloudflare Workers yang terintegrasi langsung dengan portal dokumentasi React (`/` dan `/docs/*`), serta dirancang kompatibel dengan **`stream.adamsnyder.my.id`**.
 
-## Menjalankan Secara Lokal
+## Cara Ganti Domain Utama Otakudesu
 
-```bash
-npm install
-npm run dev
-```
+Jika domain Otakudesu berubah (misalnya dari `.blog` ke domain baru), **tidak perlu mengubah kode scraper**:
 
-## Build Produksi
+1. **Via File `wrangler.toml`:** Ubah nilai `OTAKUDESU_BASE_URL = "https://domain-baru.com"` lalu commit.
+2. **Langsung via Cloudflare Dashboard (Tanpa Redeploy):**
+   Buka **Workers & Pages -> snyder-api -> Settings -> Variables and Secrets**, lalu ubah nilai `OTAKUDESU_BASE_URL`.
 
-```bash
-npm run build
-```
+## Struktur Arsitektur
 
-## Menambahkan Kategori & Endpoint Baru
-
-Buka file `src/data/apiRegistry.ts` lalu tambahkan objek kategori ke dalam array `API_CATEGORIES`.
-Halaman `/docs/<slug>`, menu sidebar, kartu shortcut di Overview, serta modal **Test API** akan otomatis muncul mengikuti isi `API_CATEGORIES`.
+- `src/server/` — Backend Hono REST API (`/v1/anime/*`, `/v1/search`, `/v1/img`, `/v1/poster`, `/health`)
+  - `config/sources.ts` — Konfigurasi domain dinamis
+  - `lib/http.ts` — Fetcher + Cloudflare Edge Cache
+  - `lib/slug.ts` — Ekstraktor slug domain-agnostic (`new URL()`)
+  - `providers/otakudesu/` — Parser Cheerio modular & resolver stream server
+  - `routes/` — Definisi rute API
+- `src/` — Frontend React Documentation Portal & Live API Tester

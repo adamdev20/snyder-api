@@ -11,7 +11,7 @@ export function BaseUrlBox() {
           <span>Base URL Production</span>
         </div>
         <span className="text-[11px] font-mono text-[#10B981] bg-[#10B981]/10 border border-[#10B981]/25 px-2 py-0.5 rounded">
-          HTTPS • Edge
+          HTTPS • Edge Cached
         </span>
       </div>
 

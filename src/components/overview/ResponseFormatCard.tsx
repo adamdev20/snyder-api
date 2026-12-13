@@ -3,13 +3,16 @@ import { CopyButton } from '../ui/CopyButton';
 const SUCCESS_SAMPLE = `{
   "status": true,
   "message": "OK",
-  "data": {}
+  "data": {
+    "title": "Naruto",
+    "slug": "naruto-sub-indo"
+  }
 }`;
 
 const ERROR_SAMPLE = `{
   "status": false,
   "error": {
-    "code": "NOT_FOUND",
+    "code": "UPSTREAM_OR_SERVER_ERROR",
     "message": "Resource tidak ditemukan"
   }
 }`;
@@ -20,7 +23,11 @@ export function ResponseFormatCard() {
       <div>
         <h2 className="text-lg font-semibold text-[#F4F4F5]">Standar Format Response</h2>
         <p className="text-sm text-[#A1A1AA] mt-1">
-          Seluruh endpoint mengembalikan struktur JSON konsisten untuk mempermudah integrasi client.
+          Seluruh endpoint data mengembalikan JSON konsisten (kecuali{' '}
+          <code className="text-[#FDBA74] bg-[#090D16] px-1.5 py-0.5 rounded text-xs">
+            /v1/img
+          </code>{' '}
+          yang mengembalikan file gambar biner).
         </p>
       </div>
 

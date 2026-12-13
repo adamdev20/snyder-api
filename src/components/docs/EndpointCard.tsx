@@ -22,7 +22,6 @@ export function EndpointCard({ category, endpoint, provider, onTest }: EndpointC
 
   return (
     <article className="rounded-xl bg-[#131A2A] border border-white/[0.08] border-l-[3px] border-l-[#F97316] p-4 sm:p-5 space-y-3.5">
-      {/* Row 1: Full-width endpoint title */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base sm:text-lg font-semibold text-[#F4F4F5] leading-snug">
           {endpoint.title}
@@ -34,10 +33,8 @@ export function EndpointCard({ category, endpoint, provider, onTest }: EndpointC
         )}
       </div>
 
-      {/* Row 2: METHOD /path monospace block */}
       <EndpointPath method={endpoint.method} path={displayPath} />
 
-      {/* Row 3: Description, parameter table, example */}
       <div className="space-y-3">
         <p className="text-sm text-[#A1A1AA] leading-relaxed">{endpoint.description}</p>
 
@@ -84,7 +81,6 @@ export function EndpointCard({ category, endpoint, provider, onTest }: EndpointC
         </div>
       </div>
 
-      {/* Row 4: Action buttons */}
       <div className="flex flex-wrap items-center gap-2.5 pt-1">
         <CopyButton
           text={fullExampleUrl}
