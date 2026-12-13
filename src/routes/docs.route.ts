@@ -362,7 +362,10 @@ docsRouter.get("/", (c) => {
         title: "Resolve Slug (seri / episode)",
         path: "/resolve/:slug",
         desc: "Memastikan slug seri yang benar. Kartu beranda Donghua mengarah ke episode; endpoint ini mengembalikan seriesSlug untuk dipakai di /detail/:slug.",
-        example: "/resolve/wu-dong-qian-kun-season-7-episode-05-subtitle-indonesia"
+        examples: {
+          anime: "/resolve/kashita-evo-barai-choushuu-sub-indo",
+          donghua: "/resolve/wu-dong-qian-kun-season-7-episode-05-subtitle-indonesia"
+        }
       },
       {
         title: "Halaman Home",
@@ -485,7 +488,8 @@ docsRouter.get("/", (c) => {
       const list = document.getElementById("endpoint-list");
       list.innerHTML = ENDPOINTS.map((ep, idx) => {
         const fullPath = meta.prefix + ep.path;
-        const fullExampleUrl = ORIGIN + meta.prefix + ep.example;
+        const example = ep.examples ? ep.examples[currentCategory] : ep.example;
+        const fullExampleUrl = ORIGIN + meta.prefix + example;
         return \`
           <article class="card">
             <div class="card-header">
@@ -498,7 +502,7 @@ docsRouter.get("/", (c) => {
             <div class="endpoint-box"><span class="method">GET</span>\${fullPath}</div>
             <p class="card-desc">\${ep.desc}</p>
             \${ep.query ? \`<div class="card-meta">\${ep.query}</div>\` : ""}
-            <div class="card-meta">Contoh: \${meta.prefix}\${ep.example}</div>
+            <div class="card-meta">Contoh: \${meta.prefix}\${example}</div>
 
             <div class="tester-panel" id="tester-\${idx}">
               <div class="tester-controls">
