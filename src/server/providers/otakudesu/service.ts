@@ -121,21 +121,21 @@ export class OtakudesuService {
     return schedule;
   }
 
-  async getGenres(): Promise<GenreItem[]> {
-    const html = await fetchHtmlCached(`${this.baseUrl}/genre-list/`, this.baseUrl, 3600);
-    const $ = cheerio.load(html);
+ async getGenres(): Promise<GenreItem[]> {
+const html = await fetchHtmlCached(${this.baseUrl}/genre-list/, this.baseUrl, 3600);
+const $ = cheerio.load(html);
 
-    const genres: GenreItem[] = [];
-    $('.genres li a').each((_, el) => {
-      const name = cleanText($(el).text());
-      const slug = extractSlug($(el).attr('href'), this.baseUrl);
-      if (name && slug) {
-        genres.push({ name, title: name, slug });
-      }
-    });
-
-    return genres;
+const genres: GenreItem[] = [];
+$('.genres li a').each((_, el) => {
+  const name = cleanText($(el).text());
+  const slug = extractSlug($(el).attr('href'), this.baseUrl);
+  if (name && slug) {
+    genres.push({ name, title: name, slug, genreId: slug });
   }
+});
+
+return genres;
+}
 
   async getByGenre(slug: string, page = 1): Promise<PaginatedAnimeResult> {
     const safePage = Math.max(1, page);
