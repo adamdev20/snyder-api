@@ -1,4 +1,5 @@
 export interface AppBindings {
+  ASSETS: Fetcher;
   OTAKUDESU_BASE_URL?: string;
   ALLOWED_ORIGINS?: string;
 }
