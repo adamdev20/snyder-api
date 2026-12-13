@@ -1,7 +1,7 @@
 {
-  "name": "adam-api",
-  "version": "1.2.1",
-  "description": "Independent modular Anime & Donghua REST API for SnyderStream on Cloudflare Workers",
+  "name": "snyder-api",
+  "version": "1.0.0",
+  "description": "SnyderStream API: modular Anime & Donghua REST API on Cloudflare Workers",
   "private": true,
   "type": "module",
   "scripts": {

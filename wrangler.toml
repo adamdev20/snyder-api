@@ -1,4 +1,4 @@
-name = "adam-api"
+name = "snyder-api"
 main = "src/index.ts"
 compatibility_date = "2024-11-27"
 compatibility_flags = ["nodejs_compat"]
@@ -8,11 +8,11 @@ API_VERSION = "v1"
 ENVIRONMENT = "production"
 
 # Ganti URL di bawah ini jika situs sumber pindah domain (tanpa ubah kode)
-OTAKUDESU_BASE_URL = "https://otakudesu.blog"
+OTAKUDESU_BASE_URL = "https://otakudesu.cloud"
 OTAKUDESU_BACKUP_URLS = ""
 
-ANICHIN_BASE_URL = "https://anichin.moe"
-ANICHIN_BACKUP_URLS = ""
+# Sumber donghua (API JSON)
+SANKA_BASE_URL = "https://www.sankavollerei.web.id/anime"
 
 # Tiered Cache TTL (dalam detik)
 CACHE_TTL_SHORT = "600"
