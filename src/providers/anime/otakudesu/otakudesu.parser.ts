@@ -350,10 +350,7 @@ export class OtakudesuParser {
   public parseEpisodeDetail(html: string, slug: string): EpisodeDetailData {
     const $ = cheerio.load(html);
 
-    // Tema Otakudesu dapat mengubah wrapper judul; gunakan selector berlapis.
-    const title = cleanText(
-      $(".venutama h1.posttl, .venutama h1, h1.posttl, h1.entry-title").first().text()
-    );
+    const title = cleanText($(".venutama h1.posttl").text());
     const animeTitle = cleanText(title.replace(/episode\s+\d+.*$/i, ""));
     const releaseInfo = cleanText($(".kategoz").text());
     const defaultStreamUrl = $("#embed_holder iframe").attr("src") || null;

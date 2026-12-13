@@ -49,9 +49,6 @@ export async function fetchWithRetry(url: string, options: HttpRequestOptions = 
       });
 
       if (!response.ok) {
-        // Lepaskan body error agar koneksi tidak tertahan.
-        try { await response.body?.cancel(); } catch { /* ignore */ }
-
         if (response.status === 404) {
           throw new ScraperError({
             code: "SOURCE_NOT_FOUND",
@@ -81,9 +78,12 @@ export async function fetchWithRetry(url: string, options: HttpRequestOptions = 
         });
       }
 
-      // Timeout tetap aktif sampai body selesai dibaca, bukan hanya sampai header diterima.
-      return await response.text();
+      // Keep the abort timer active while consuming the body. Some upstreams
+      // send headers promptly but then stall while streaming HTML.
+      const text = await response.text();
+      return text;
     } catch (error) {
+      clearTimeout(timer);
       lastError = error;
 
       if (
@@ -96,8 +96,6 @@ export async function fetchWithRetry(url: string, options: HttpRequestOptions = 
       if (attempt < retries) {
         await sleep(250 * (attempt + 1));
       }
-    } finally {
-      clearTimeout(timer);
     }
   }
 

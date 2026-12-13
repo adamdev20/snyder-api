@@ -39,6 +39,7 @@ export function createMediaRouter(category: MediaCategory) {
     const provider = resolveProvider(c.env, c.req.query("provider"));
     const slug = c.req.param("slug");
     const isEpisode = looksLikeEpisodeSlug(slug);
+    const failures: Array<{ attempt: "episode" | "series"; code: string; statusCode: number; message: string }> = [];
     let lastError: unknown;
 
     const tryEpisode = async () => {
@@ -73,20 +74,39 @@ export function createMediaRouter(category: MediaCategory) {
         });
       } catch (error) {
         lastError = error;
-        // Jangan menyamarkan gangguan upstream (403/429/5xx) sebagai slug tidak ditemukan.
-        // Percobaan tipe slug alternatif hanya relevan untuk 404 / media yang tidak cocok.
-        if (error instanceof ScraperError && error.statusCode >= 500) throw error;
-        if (error instanceof ScraperError && error.statusCode !== 404) throw error;
+        const attemptName = attempt === tryEpisode ? "episode" : "series";
+        failures.push({
+          attempt: attemptName,
+          code: error instanceof ScraperError ? error.code : "UNEXPECTED_ERROR",
+          statusCode: error instanceof ScraperError ? error.statusCode : 500,
+          message: error instanceof Error ? error.message : String(error),
+        });
       }
     }
 
-    if (lastError instanceof ScraperError) throw lastError;
+    // Prefer a real upstream failure (403/429/5xx/timeout) over a secondary
+    // not-found result. This prevents a failed first lookup being hidden by
+    // the fallback lookup's 404.
+    const meaningfulFailure = failures.find((failure) => failure.statusCode >= 500);
+    if (meaningfulFailure) {
+      throw new ScraperError({
+        code: meaningfulFailure.code,
+        message: `Slug resolution failed during ${meaningfulFailure.attempt} lookup: ${meaningfulFailure.message}`,
+        statusCode: meaningfulFailure.statusCode as 502 | 504,
+        category,
+        provider: provider.name,
+        details: { slug, attempts: failures },
+      });
+    }
+
+    if (lastError instanceof ScraperError && failures.length === 1) throw lastError;
     throw new ScraperError({
       code: "SLUG_NOT_RESOLVED",
-      message: `Could not resolve slug '${slug}'`,
+      message: `Could not resolve slug '${slug}' as an episode or series`,
       statusCode: 404,
       category,
       provider: provider.name,
+      details: { slug, attempts: failures },
     });
   });
 
