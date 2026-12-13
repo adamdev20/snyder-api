@@ -22,7 +22,7 @@ export class OtakudesuService {
   constructor(private readonly baseUrl: string) {}
 
   async getHome(): Promise<{ ongoing: AnimeCard[]; completed: AnimeCard[] }> {
-    const html = await fetchHtmlCached(`${this.baseUrl}/`, this.baseUrl, 300);
+    const html = await fetchHtmlCached(this.baseUrl + '/', this.baseUrl, 300);
     const $ = cheerio.load(html);
 
     const sections = $('.venutama .rseries .rapi');
@@ -36,8 +36,8 @@ export class OtakudesuService {
     const safePage = Math.max(1, page);
     const targetUrl =
       safePage === 1
-        ? `${this.baseUrl}/ongoing-anime/`
-        : `${this.baseUrl}/ongoing-anime/page/${safePage}/`;
+        ? this.baseUrl + '/ongoing-anime/'
+        : this.baseUrl + '/ongoing-anime/page/' + safePage + '/';
 
     const html = await fetchHtmlCached(targetUrl, this.baseUrl, 300);
     const $ = cheerio.load(html);
@@ -52,8 +52,8 @@ export class OtakudesuService {
     const safePage = Math.max(1, page);
     const targetUrl =
       safePage === 1
-        ? `${this.baseUrl}/complete-anime/`
-        : `${this.baseUrl}/complete-anime/page/${safePage}/`;
+        ? this.baseUrl + '/complete-anime/'
+        : this.baseUrl + '/complete-anime/page/' + safePage + '/';
 
     const html = await fetchHtmlCached(targetUrl, this.baseUrl, 300);
     const $ = cheerio.load(html);
@@ -68,8 +68,8 @@ export class OtakudesuService {
     const safePage = Math.max(1, page);
     const targetUrl =
       safePage === 1
-        ? `${this.baseUrl}/top-rating-anime/`
-        : `${this.baseUrl}/top-rating-anime/page/${safePage}/`;
+        ? this.baseUrl + '/top-rating-anime/'
+        : this.baseUrl + '/top-rating-anime/page/' + safePage + '/';
 
     try {
       const html = await fetchHtmlCached(targetUrl, this.baseUrl, 600);
@@ -86,7 +86,7 @@ export class OtakudesuService {
   }
 
   async getSchedule(): Promise<Array<{ day: string; animeList: AnimeCard[] }>> {
-    const html = await fetchHtmlCached(`${this.baseUrl}/jadwal-rilis/`, this.baseUrl, 600);
+    const html = await fetchHtmlCached(this.baseUrl + '/jadwal-rilis/', this.baseUrl, 600);
     const $ = cheerio.load(html);
 
     const schedule: Array<{ day: string; animeList: AnimeCard[] }> = [];
@@ -108,7 +108,7 @@ export class OtakudesuService {
               animeId: slug,
               poster: '',
               thumb: '',
-              url: `${this.baseUrl}/anime/${slug}/`,
+              url: this.baseUrl + '/anime/' + slug + '/',
             });
           }
         });
@@ -121,28 +121,28 @@ export class OtakudesuService {
     return schedule;
   }
 
- async getGenres(): Promise<GenreItem[]> {
-const html = await fetchHtmlCached(${this.baseUrl}/genre-list/, this.baseUrl, 3600);
-const $ = cheerio.load(html);
+  async getGenres(): Promise<GenreItem[]> {
+    const html = await fetchHtmlCached(this.baseUrl + '/genre-list/', this.baseUrl, 3600);
+    const $ = cheerio.load(html);
 
-const genres: GenreItem[] = [];
-$('.genres li a').each((_, el) => {
-  const name = cleanText($(el).text());
-  const slug = extractSlug($(el).attr('href'), this.baseUrl);
-  if (name && slug) {
-    genres.push({ name, title: name, slug, genreId: slug });
+    const genres: GenreItem[] = [];
+    $('.genres li a').each((_, el) => {
+      const name = cleanText($(el).text());
+      const slug = extractSlug($(el).attr('href'), this.baseUrl);
+      if (name && slug) {
+        genres.push({ name, title: name, slug, genreId: slug });
+      }
+    });
+
+    return genres;
   }
-});
-
-return genres;
-}
 
   async getByGenre(slug: string, page = 1): Promise<PaginatedAnimeResult> {
     const safePage = Math.max(1, page);
     const targetUrl =
       safePage === 1
-        ? `${this.baseUrl}/genres/${encodeURIComponent(slug)}/`
-        : `${this.baseUrl}/genres/${encodeURIComponent(slug)}/page/${safePage}/`;
+        ? this.baseUrl + '/genres/' + encodeURIComponent(slug) + '/'
+        : this.baseUrl + '/genres/' + encodeURIComponent(slug) + '/page/' + safePage + '/';
 
     const html = await fetchHtmlCached(targetUrl, this.baseUrl, 600);
     const $ = cheerio.load(html);
@@ -157,25 +157,25 @@ return genres;
     const query = keyword.trim();
     if (!query) return [];
 
-    const targetUrl = `${this.baseUrl}/?s=${encodeURIComponent(query)}&post_type=anime`;
+    const targetUrl = this.baseUrl + '/?s=' + encodeURIComponent(query) + '&post_type=anime';
     const html = await fetchHtmlCached(targetUrl, this.baseUrl, 300);
     return parseSearchResults(html, this.baseUrl);
   }
 
   async getDetail(slug: string): Promise<AnimeDetail> {
-    const targetUrl = `${this.baseUrl}/anime/${encodeURIComponent(slug)}/`;
+    const targetUrl = this.baseUrl + '/anime/' + encodeURIComponent(slug) + '/';
     const html = await fetchHtmlCached(targetUrl, this.baseUrl, 600);
     return parseAnimeDetail(html, slug, this.baseUrl);
   }
 
   async getEpisode(slug: string): Promise<EpisodeDetail> {
-    const targetUrl = `${this.baseUrl}/episode/${encodeURIComponent(slug)}/`;
+    const targetUrl = this.baseUrl + '/episode/' + encodeURIComponent(slug) + '/';
     const html = await fetchHtmlCached(targetUrl, this.baseUrl, 600);
     return parseEpisodeDetail(html, slug, this.baseUrl);
   }
 
   async getBatch(slug: string) {
-    const targetUrl = `${this.baseUrl}/batch/${encodeURIComponent(slug)}/`;
+    const targetUrl = this.baseUrl + '/batch/' + encodeURIComponent(slug) + '/';
     const html = await fetchHtmlCached(targetUrl, this.baseUrl, 600);
     return parseBatchDetail(html, slug, this.baseUrl);
   }
@@ -183,7 +183,7 @@ return genres;
   async getUnlimited(): Promise<
     Array<{ letter: string; animeList: Array<{ title: string; slug: string; status: string }> }>
   > {
-    const html = await fetchHtmlCached(`${this.baseUrl}/anime-list/`, this.baseUrl, 1800);
+    const html = await fetchHtmlCached(this.baseUrl + '/anime-list/', this.baseUrl, 1800);
     const $ = cheerio.load(html);
 
     const groups: Array<{
@@ -246,15 +246,13 @@ return genres;
   async resolveServerUrl(serverId: string): Promise<string> {
     const decodedStr = atob(serverId);
 
-    // Jika serverId ternyata langsung URL embed
     if (decodedStr.startsWith('http://') || decodedStr.startsWith('https://')) {
       return decodedStr;
     }
 
     const payload = JSON.parse(decodedStr) as { id: number; i: number; q: string };
-    const ajaxUrl = `${this.baseUrl}/wp-admin/admin-ajax.php`;
+    const ajaxUrl = this.baseUrl + '/wp-admin/admin-ajax.php';
 
-    // 1. Ambil nonce dinamis dari WordPress admin-ajax
     const nonceRes = await fetch(ajaxUrl, {
       method: 'POST',
       headers: buildUpstreamHeaders(this.baseUrl, {
@@ -267,7 +265,7 @@ return genres;
     });
 
     if (!nonceRes.ok) {
-      throw new Error(`Gagal mengambil nonce player (HTTP ${nonceRes.status})`);
+      throw new Error('Gagal mengambil nonce player (HTTP ' + nonceRes.status + ')');
     }
 
     const nonceJson = (await nonceRes.json()) as { data?: string };
@@ -275,7 +273,6 @@ return genres;
       throw new Error('Nonce player kosong dari upstream');
     }
 
-    // 2. Tukarkan payload + nonce menjadi HTML iframe player
     const embedRes = await fetch(ajaxUrl, {
       method: 'POST',
       headers: buildUpstreamHeaders(this.baseUrl, {
@@ -292,7 +289,7 @@ return genres;
     });
 
     if (!embedRes.ok) {
-      throw new Error(`Gagal mengambil embed mirror (HTTP ${embedRes.status})`);
+      throw new Error('Gagal mengambil embed mirror (HTTP ' + embedRes.status + ')');
     }
 
     const embedJson = (await embedRes.json()) as { data?: string };
