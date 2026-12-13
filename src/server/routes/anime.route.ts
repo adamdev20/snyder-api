@@ -22,7 +22,7 @@ function pageParam(c: Ctx): number {
 const paged = (c: Ctx, result: PaginatedAnimeResult) => ok(c, result, { pagination: result.pagination });
 
 const serverUrl = async (c: Ctx) => {
-  const url = await svc(c).resolveServerUrl(c.req.param('serverId'));
+  const url = await svc(c).resolveServerUrl(c.req.param('serverId') ?? '');
   // `url` adalah field utama; embedUrl/streamUrl dipertahankan untuk kompatibilitas frontend lama.
   return ok(c, { url, embedUrl: url, streamUrl: url });
 };
