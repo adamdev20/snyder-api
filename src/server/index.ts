@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { getAllowedOrigins, getSamehadakuApiBaseUrl } from './config/sources';
+import { getAllowedOrigins, getSamehadakuBaseUrl } from './config/sources';
 import { fail, ok } from './lib/response';
 import { animeRoute } from './routes/anime.route';
 import { toolsRoute } from './routes/tools.route';
@@ -27,7 +27,7 @@ app.use('/health', cors({ origin: '*', allowMethods: ['GET', 'OPTIONS'] }));
 app.get('/health', (c) => {
   return ok(c, {
     service: 'snyder-api',
-    upstream: getSamehadakuApiBaseUrl(c.env),
+    upstream: getSamehadakuBaseUrl(c.env),
     timestamp: new Date().toISOString(),
   });
 });

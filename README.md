@@ -1,37 +1,49 @@
-# SnyderAPI v2 — Modular Samehadaku REST API (`api.adamsnyder.my.id`)
+# SnyderAPI v1.3 — Samehadaku Provider
 
-SnyderAPI adalah backend Hono untuk Cloudflare Workers. Frontend SnyderStream cukup memakai endpoint SnyderAPI yang stabil; detail upstream Samehadaku ditangani di modul provider.
+SnyderAPI adalah REST API berbasis **Hono + Cheerio** di Cloudflare Workers, terintegrasi dengan portal dokumentasi React dan kompatibel dengan frontend `stream.adamsnyder.my.id`.
 
-## Ganti alamat upstream dari satu tempat
+## Provider dan konfigurasi upstream
 
-Ubah hanya `SAMEHADAKU_API_BASE_URL` di `wrangler.toml`, atau melalui Cloudflare Dashboard → Workers & Pages → snyder-api → Settings → Variables and Secrets.
+Provider anime aktif: **Samehadaku**.
 
-Nilai default saat ini mengikuti dokumentasi endpoint Samehadaku yang diberikan: `https://www.sankavollerei.web.id/anime/samehadaku`. Jika host atau prefix API berubah, cukup perbarui variabel tersebut selama pola endpoint-nya tetap kompatibel.
+Base URL dikendalikan dari satu variabel:
 
-## Arsitektur modular
+```toml
+[vars]
+SAMEHADAKU_BASE_URL = "https://v2.samehadaku.how"
+```
 
-- `src/server/config/sources.ts` — satu sumber konfigurasi URL upstream.
-- `src/server/providers/samehadaku/service.ts` — adapter HTTP, normalisasi katalog, detail anime, episode, mirror, dan server.
-- `src/server/routes/` — kontrak endpoint SnyderAPI yang tetap stabil.
-- `src/data/apiRegistry.ts` — dokumentasi endpoint pada portal.
+Jika domain upstream berpindah tetapi struktur halaman masih kompatibel, cukup ubah `SAMEHADAKU_BASE_URL` di `wrangler.toml` atau Cloudflare Workers → Settings → Variables and Secrets. Parser dan route tidak perlu diubah hanya untuk pergantian domain.
 
-## Endpoint publik SnyderAPI
+## Struktur modular
+
+- `src/server/config/sources.ts` — konfigurasi domain upstream tunggal.
+- `src/server/providers/samehadaku/parser.ts` — parser HTML katalog, detail, episode, dan mirror.
+- `src/server/providers/samehadaku/service.ts` — request upstream dan service provider.
+- `src/server/routes/anime.route.ts` — kontrak endpoint publik Snyder API.
+- `src/server/routes/tools.route.ts` — metadata provider dan utilitas.
+
+## Endpoint utama
 
 - `GET /health`
-- `GET /v1`
-- `GET /v1/search?q=...`
 - `GET /v1/anime/home`
 - `GET /v1/anime/ongoing?page=1`
 - `GET /v1/anime/completed?page=1`
-- `GET /v1/anime/rank?page=1`
-- `GET /v1/anime/schedule`
-- `GET /v1/anime/genre` dan `/v1/anime/genre/:slug`
+- `GET /v1/anime/search?q=keyword`
 - `GET /v1/anime/detail/:slug`
 - `GET /v1/anime/episode/:slug`
 - `GET /v1/anime/server/:serverId`
-- `GET /v1/anime/batch/:slug`
-- `GET /v1/anime/unlimited`
 
-## Catatan kompatibilitas
+Endpoint publik dipertahankan agar frontend tidak perlu mengganti pola URL. Samehadaku v2 menggunakan halaman anime `/anime/:slug/` dan halaman episode `/:episode-slug/`; service provider menangani perbedaan rute ini secara internal.
 
-SnyderAPI mempertahankan bentuk endpoint internal yang sebelumnya dipakai frontend. Adapter melakukan normalisasi field umum dari respons JSON upstream. Struktur respons live Samehadaku tetap perlu dites setelah deploy; bila nama field upstream berbeda, penyesuaian dilakukan di `providers/samehadaku/service.ts`, bukan di routes atau frontend.
+## Build dan deploy
+
+```bash
+npm install
+npm run build
+npx wrangler deploy
+```
+
+## Catatan pengujian
+
+Parser dibuat berdasarkan struktur halaman Samehadaku v2 yang terlihat saat revisi. Struktur HTML upstream dapat berubah sewaktu-waktu. Uji endpoint `/home`, `/detail/:slug`, dan `/episode/:slug` setelah deploy; resolver `/server/:serverId` hanya bisa mengembalikan URL jika halaman episode memuat URL embed yang dapat dibaca dari atribut HTML.

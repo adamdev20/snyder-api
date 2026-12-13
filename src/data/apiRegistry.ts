@@ -10,7 +10,7 @@ export const API_CATEGORIES: ApiCategory[] = [
     label: 'Anime Stream API',
     shortLabel: 'Stream',
     description:
-      'REST API modular Samehadaku untuk katalog anime, jadwal rilis, detail seri, mirror episode, dan resolusi URL player.',
+      'REST API modular Samehadaku untuk katalog anime, jadwal rilis, detail seri, mirror episode, dan ekstraksi URL stream player.',
     iconName: 'clapperboard',
     apiPrefix: '/v1',
     providers: [
@@ -19,8 +19,8 @@ export const API_CATEGORIES: ApiCategory[] = [
         label: 'Anime',
         engine: 'Samehadaku',
         pathPrefix: '/anime',
-        upstreamUrl: 'https://www.sankavollerei.web.id/anime/samehadaku',
-        note: 'Domain upstream dikendalikan dari environment variable SAMEHADAKU_API_BASE_URL di Cloudflare Workers.',
+        upstreamUrl: 'https://v2.samehadaku.how',
+        note: 'Domain upstream dikendalikan dari environment variable SAMEHADAKU_BASE_URL di Cloudflare Workers.',
       },
     ],
     endpoints: [
@@ -38,11 +38,11 @@ export const API_CATEGORIES: ApiCategory[] = [
             required: true,
             type: 'string',
             description: 'Slug seri atau slug episode.',
-            example: 'naruto-sub-indo',
+            example: 'yowaki-max',
           },
         ],
         examples: {
-          anime: '/v1/anime/resolve/naruto-sub-indo',
+          anime: '/v1/anime/resolve/yowaki-max',
         },
       },
       {
@@ -206,11 +206,11 @@ export const API_CATEGORIES: ApiCategory[] = [
             required: true,
             type: 'string',
             description: 'Slug seri utama anime.',
-            example: 'naruto-sub-indo',
+            example: 'yowaki-max',
           },
         ],
         examples: {
-          anime: '/v1/anime/detail/naruto-sub-indo',
+          anime: '/v1/anime/detail/yowaki-max',
         },
       },
       {
@@ -227,11 +227,11 @@ export const API_CATEGORIES: ApiCategory[] = [
             required: true,
             type: 'string',
             description: 'Slug episode spesifik.',
-            example: 'naruto-episode-1-sub-indo',
+            example: 'yowaki-max-episode-10',
           },
         ],
         examples: {
-          anime: '/v1/anime/episode/naruto-episode-1-sub-indo',
+          anime: '/v1/anime/episode/yowaki-max-episode-10',
         },
       },
       {
@@ -240,15 +240,15 @@ export const API_CATEGORIES: ApiCategory[] = [
         method: 'GET',
         path: '/server/:serverId',
         description:
-          'Menukarkan token serverId dari endpoint /episode/:slug menjadi URL iframe video aktif.',
+          'Mengubah token serverId hasil parsing mirror menjadi URL iframe player.',
         params: [
           {
             name: 'serverId',
             in: 'path',
             required: true,
             type: 'string',
-            description: 'Token serverId dari daftar mirror episode.',
-            example: 'eyJpZCI6MTg3MjI2LCJpIjowLCJxIjoiNzIwcCJ9',
+            description: 'Token Base64URL yang dikembalikan oleh endpoint /episode/:slug.',
+            example: 'eyJ1cmwiOiJodHRwczovL3BsYXllci5leGFtcGxlL2VtYmVkIn0',
           },
         ],
         examples: {
@@ -268,11 +268,11 @@ export const API_CATEGORIES: ApiCategory[] = [
             required: true,
             type: 'string',
             description: 'Slug batch anime.',
-            example: 'naruto-batch-sub-indo',
+            example: 'yowaki-max-batch',
           },
         ],
         examples: {
-          anime: '/v1/anime/batch/naruto-batch-sub-indo',
+          anime: '/v1/anime/batch/yowaki-max-batch',
         },
       },
       {
@@ -341,11 +341,11 @@ export const API_CATEGORIES: ApiCategory[] = [
             required: true,
             type: 'string',
             description: 'URL gambar absolut http(s).',
-            example: 'https://www.sankavollerei.web.id/',
+            example: 'https://v2.samehadaku.how/',
           },
         ],
         example:
-          '/v1/img?url=https%3A%2F%2Fwww.sankavollerei.web.id%2F',
+          '/v1/img?url=https%3A%2F%2Fv2.samehadaku.how%2F',
       },
       {
         id: 'tools-poster',

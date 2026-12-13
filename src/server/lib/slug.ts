@@ -1,6 +1,6 @@
 /**
  * Mengekstrak slug dari href tanpa bergantung pada domain di dalam HTML.
- * Contoh: "https://samehadaku.example/anime/naruto-sub-indo/" -> "naruto-sub-indo"
+ * Contoh: "https://v2.samehadaku.how/anime/naruto/" -> "naruto-sub-indo"
  */
 export function extractSlug(rawHref: string | undefined, baseUrl: string): string {
   if (!rawHref) return '';

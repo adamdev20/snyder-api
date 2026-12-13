@@ -3,9 +3,9 @@ main = "src/server/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Ganti root API Samehadaku cukup dari satu variabel ini.
+# Ganti domain upstream cukup dari satu variabel ini.
 [vars]
-SAMEHADAKU_API_BASE_URL = "https://www.sankavollerei.web.id/anime/samehadaku"
+SAMEHADAKU_BASE_URL = "https://v2.samehadaku.how"
 
 [build]
 command = "npm run build"

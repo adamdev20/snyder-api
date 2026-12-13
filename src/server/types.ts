@@ -1,6 +1,6 @@
 export interface AppBindings {
   ASSETS?: Fetcher;
-  SAMEHADAKU_API_BASE_URL?: string;
+  SAMEHADAKU_BASE_URL?: string;
   ALLOWED_ORIGINS?: string;
 }
 

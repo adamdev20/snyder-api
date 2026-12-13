@@ -1,16 +1,10 @@
 import type { AppBindings } from '../types';
 
-/**
- * Root endpoint for the Samehadaku source adapter.
- * If the upstream API moves, change this value only (or the Worker variable).
- */
-export const DEFAULT_SAMEHADAKU_API_BASE_URL =
-  'https://www.sankavollerei.web.id/anime/samehadaku';
+/** Satu-satunya konfigurasi domain upstream provider anime. */
+export const DEFAULT_SAMEHADAKU_BASE_URL = 'https://v2.samehadaku.how';
 
-export function getSamehadakuApiBaseUrl(env?: AppBindings): string {
-  const configured = (
-    env?.SAMEHADAKU_API_BASE_URL || DEFAULT_SAMEHADAKU_API_BASE_URL
-  ).trim();
+export function getSamehadakuBaseUrl(env?: AppBindings): string {
+  const configured = (env?.SAMEHADAKU_BASE_URL || DEFAULT_SAMEHADAKU_BASE_URL).trim();
   return configured.replace(/\/+$/, '');
 }
 
