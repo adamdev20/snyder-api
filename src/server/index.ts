@@ -15,7 +15,7 @@ app.use('/v1/*', async (c, next) => {
       if (!origin) return '*';
       return allowed.includes(origin) ? origin : '*';
     },
-    allowMethods: ['GET', 'OPTIONS'],
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
     maxAge: 86400,
   });
@@ -39,7 +39,10 @@ app.notFound((c) => {
   if (c.req.path.startsWith('/v1/') || c.req.path === '/health') {
     return fail(c, 'ENDPOINT_NOT_FOUND', 'Route ' + c.req.path + ' tidak tersedia', 404);
   }
-  return c.env.ASSETS.fetch(c.req.raw);
+  if (c.env?.ASSETS) {
+    return c.env.ASSETS.fetch(c.req.raw);
+  }
+  return c.text('SnyderAPI aktif. Akses /health atau /v1/anime/home', 200);
 });
 
 app.onError((err, c) => {

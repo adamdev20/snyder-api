@@ -105,6 +105,7 @@ export class OtakudesuService {
             animeList.push({
               title,
               slug,
+              animeId: slug,
               poster: '',
               thumb: '',
               url: `${this.baseUrl}/anime/${slug}/`,

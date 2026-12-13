@@ -4,11 +4,13 @@ import type {
   AnimeDetail,
   DownloadGroup,
   EpisodeDetail,
+  EpisodeNavItem,
   EpisodeSummary,
   GenreItem,
   MirrorGroup,
   MirrorLinkItem,
   PaginationInfo,
+  StreamQuality,
 } from '../../types';
 import { cleanText, extractSlug } from '../../lib/slug';
 
@@ -43,13 +45,16 @@ export function parseAnimeCardsFromList(
     results.push({
       title,
       slug,
+      animeId: slug,
       poster,
       thumb: poster,
       episode: episode || undefined,
+      episodes: episode || undefined,
       current_episode: episode || undefined,
       releaseDay: releaseDay || undefined,
       release_day: releaseDay || undefined,
       newestReleaseDate: newestReleaseDate || undefined,
+      latestReleaseDate: newestReleaseDate || undefined,
       url: `${baseUrl}/anime/${slug}/`,
     });
   });
@@ -109,7 +114,7 @@ export function parseSearchResults(html: string, baseUrl: string): AnimeCard[] {
             const gName = cleanText($(gEl).text());
             const gSlug = extractSlug($(gEl).attr('href'), baseUrl);
             if (gName && gSlug) {
-              genres.push({ name: gName, title: gName, slug: gSlug });
+              genres.push({ name: gName, title: gName, slug: gSlug, genreId: gSlug });
             }
           });
       } else if (/^Status\s*:/i.test(text)) {
@@ -122,6 +127,7 @@ export function parseSearchResults(html: string, baseUrl: string): AnimeCard[] {
     items.push({
       title,
       slug,
+      animeId: slug,
       poster,
       thumb: poster,
       status: status || undefined,
@@ -158,20 +164,23 @@ export function parseGenreCards(html: string, baseUrl: string): AnimeCard[] {
       const gName = cleanText($(gEl).text());
       const gSlug = extractSlug($(gEl).attr('href'), baseUrl);
       if (gName && gSlug) {
-        genres.push({ name: gName, title: gName, slug: gSlug });
+        genres.push({ name: gName, title: gName, slug: gSlug, genreId: gSlug });
       }
     });
 
     items.push({
       title,
       slug,
+      animeId: slug,
       poster,
       thumb: poster,
       rating: rating || undefined,
       score: rating || undefined,
       episode: episode || undefined,
+      episodes: episode || undefined,
       current_episode: episode || undefined,
       newestReleaseDate: newestReleaseDate || undefined,
+      latestReleaseDate: newestReleaseDate || undefined,
       genres,
       url: `${baseUrl}/anime/${slug}/`,
     });
@@ -202,7 +211,7 @@ export function parseAnimeDetail(html: string, slug: string, baseUrl: string): A
           const gName = cleanText($(gEl).text());
           const gSlug = extractSlug($(gEl).attr('href'), baseUrl);
           if (gName && gSlug) {
-            genres.push({ name: gName, title: gName, slug: gSlug });
+            genres.push({ name: gName, title: gName, slug: gSlug, genreId: gSlug });
           }
         });
     }
@@ -242,6 +251,7 @@ export function parseAnimeDetail(html: string, slug: string, baseUrl: string): A
             title: epTitle,
             episode: epMatch ? epMatch[1] : '',
             slug: epSlug,
+            episodeId: epSlug,
             date: epDate,
           });
         }
@@ -262,6 +272,7 @@ export function parseAnimeDetail(html: string, slug: string, baseUrl: string): A
     recommendations.push({
       title: recTitle,
       slug: recSlug,
+      animeId: recSlug,
       poster: recPoster,
       thumb: recPoster,
       url: `${baseUrl}/anime/${recSlug}/`,
@@ -271,11 +282,15 @@ export function parseAnimeDetail(html: string, slug: string, baseUrl: string): A
   const title = infoMap['judul'] || cleanText($('.jdlrx h1').text()) || slug;
   const poster = $('.fotoanime img').attr('src') || '';
   const score = infoMap['skor'] || '';
+  const totalEpisode = infoMap['total episode'] || '';
+  const releaseDate = infoMap['tanggal rilis'] || '';
+  const studio = infoMap['studio'] || '';
 
   return {
     title,
     japanese: infoMap['japanese'] || '',
     slug,
+    animeId: slug,
     poster,
     thumb: poster,
     score,
@@ -283,13 +298,15 @@ export function parseAnimeDetail(html: string, slug: string, baseUrl: string): A
     producer: infoMap['produser'] || '',
     type: infoMap['tipe'] || '',
     status: infoMap['status'] || '',
-    totalEpisode: infoMap['total episode'] || '',
+    totalEpisode,
+    episodes: totalEpisode,
     duration: infoMap['durasi'] || '',
-    releaseDate: infoMap['tanggal rilis'] || '',
-    studio: infoMap['studio'] || '',
+    releaseDate,
+    aired: releaseDate,
+    studio,
+    studios: studio,
     synopsis: synopsisParagraphs.join('\n\n'),
     genres,
-    episodes,
     episodeList: episodes,
     batch,
     recommendations,
@@ -306,8 +323,8 @@ export function parseEpisodeDetail(html: string, slug: string, baseUrl: string):
     '';
 
   let animeSlug = '';
-  let prevEpisode: { title: string; slug: string } | null = null;
-  let nextEpisode: { title: string; slug: string } | null = null;
+  let prevEpisode: EpisodeNavItem | null = null;
+  let nextEpisode: EpisodeNavItem | null = null;
 
   $('.flir a').each((_, el) => {
     const anchor = $(el);
@@ -317,9 +334,9 @@ export function parseEpisodeDetail(html: string, slug: string, baseUrl: string):
     if (!linkSlug) return;
 
     if (text.includes('previous') || text.includes('sebelumnya')) {
-      prevEpisode = { title: cleanText(anchor.text()), slug: linkSlug };
+      prevEpisode = { title: cleanText(anchor.text()), slug: linkSlug, episodeId: linkSlug };
     } else if (text.includes('next') || text.includes('selanjutnya')) {
-      nextEpisode = { title: cleanText(anchor.text()), slug: linkSlug };
+      nextEpisode = { title: cleanText(anchor.text()), slug: linkSlug, episodeId: linkSlug };
     } else if (text.includes('see all') || href.includes('/anime/')) {
       animeSlug = linkSlug;
     }
@@ -327,11 +344,13 @@ export function parseEpisodeDetail(html: string, slug: string, baseUrl: string):
 
   const mirrors: MirrorGroup[] = [];
   const mirrorList: MirrorLinkItem[] = [];
+  const qualities: StreamQuality[] = [];
 
   $('.mirrorstream ul').each((_, ul) => {
     const rawClass = $(ul).attr('class') || '';
     const quality = rawClass.replace(/^m/i, '').trim() || 'default';
     const providers: Array<{ provider: string; serverId: string }> = [];
+    const serverList: Array<{ title: string; serverId: string }> = [];
 
     $(ul)
       .find('li a')
@@ -340,12 +359,14 @@ export function parseEpisodeDetail(html: string, slug: string, baseUrl: string):
         const provider = cleanText($(a).text());
         if (serverId) {
           providers.push({ provider, serverId });
+          serverList.push({ title: provider, serverId });
           mirrorList.push({ quality, provider, serverId });
         }
       });
 
     if (providers.length > 0) {
       mirrors.push({ quality, providers });
+      qualities.push({ title: quality, serverList });
     }
   });
 
@@ -373,13 +394,17 @@ export function parseEpisodeDetail(html: string, slug: string, baseUrl: string):
   return {
     title,
     slug,
+    episodeId: slug,
     animeSlug,
+    animeId: animeSlug,
     defaultStreamUrl,
+    defaultStreamingUrl: defaultStreamUrl,
     streamUrl: defaultStreamUrl,
     prevEpisode,
     nextEpisode,
     mirrors,
     mirrorList,
+    qualities,
     downloads,
   };
 }

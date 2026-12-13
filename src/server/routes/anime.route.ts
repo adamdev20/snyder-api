@@ -32,7 +32,21 @@ animeRoute.get('/ongoing', async (c) => {
   return ok(c, data);
 });
 
+// Alias SnyderStream: /ongoing-anime?page=1
+animeRoute.get('/ongoing-anime', async (c) => {
+  const page = Number(c.req.query('page') || '1') || 1;
+  const data = await getService(c.env).getOngoing(page);
+  return ok(c, data);
+});
+
 animeRoute.get('/completed', async (c) => {
+  const page = Number(c.req.query('page') || '1') || 1;
+  const data = await getService(c.env).getCompleted(page);
+  return ok(c, data);
+});
+
+// Alias SnyderStream: /complete-anime?page=1
+animeRoute.get('/complete-anime', async (c) => {
   const page = Number(c.req.query('page') || '1') || 1;
   const data = await getService(c.env).getCompleted(page);
   return ok(c, data);
@@ -81,6 +95,13 @@ animeRoute.get('/detail/:slug', async (c) => {
   return ok(c, data);
 });
 
+// Alias SnyderStream: /anime/:slug
+animeRoute.get('/anime/:slug', async (c) => {
+  const slug = c.req.param('slug');
+  const data = await getService(c.env).getDetail(slug);
+  return ok(c, data);
+});
+
 animeRoute.get('/episode/:slug', async (c) => {
   const slug = c.req.param('slug');
   const data = await getService(c.env).getEpisode(slug);
@@ -90,7 +111,13 @@ animeRoute.get('/episode/:slug', async (c) => {
 animeRoute.get('/server/:serverId', async (c) => {
   const serverId = c.req.param('serverId');
   const streamUrl = await getService(c.env).resolveServerUrl(serverId);
-  return ok(c, { url: streamUrl, streamUrl });
+  return ok(c, { url: streamUrl, embedUrl: streamUrl, streamUrl });
+});
+
+animeRoute.post('/server/:serverId', async (c) => {
+  const serverId = c.req.param('serverId');
+  const streamUrl = await getService(c.env).resolveServerUrl(serverId);
+  return ok(c, { url: streamUrl, embedUrl: streamUrl, streamUrl });
 });
 
 animeRoute.get('/batch/:slug', async (c) => {
